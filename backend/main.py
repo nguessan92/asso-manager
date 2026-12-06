@@ -5,13 +5,15 @@ import unicodedata
 from contextlib import asynccontextmanager
 from typing import List
 import openpyxl
+from pathlib import Path
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from database import get_db, SessionLocal
+from database import get_db, SessionLocal, engine
 from models import Association, Utilisateur, Membre, Cotisation, Don, Depense
 from schemas import (
     AssociationInscription, LoginRequest, TokenResponse,
@@ -21,6 +23,10 @@ from auth import hash_password, verify_password, create_access_token, get_curren
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    init_sql = Path(__file__).resolve().parent.parent / "db" / "init.sql"
+    if init_sql.exists():
+        with engine.begin() as conn:
+            conn.exec_driver_sql(init_sql.read_text(encoding="utf-8"))
     db = SessionLocal()
     try:
         admin_existe = db.query(Utilisateur).filter(Utilisateur.role == "SUPER_ADMIN").first()
@@ -415,3 +421,10 @@ def consulter_balance(
     if not row:
         raise HTTPException(status_code=404, detail="Balance introuvable")
     return row
+
+
+FRONTEND_FILE = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
+
+@app.get("/", include_in_schema=False)
+def servir_interface():
+    return FileResponse(FRONTEND_FILE)

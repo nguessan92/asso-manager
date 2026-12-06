@@ -1,5 +1,5 @@
 -- 1. Table des associations (vos clients SaaS)
-CREATE TABLE associations (
+CREATE TABLE IF NOT EXISTS associations (
     id SERIAL PRIMARY KEY,
     nom VARCHAR(150) NOT NULL,
     sigle VARCHAR(30),
@@ -10,7 +10,7 @@ CREATE TABLE associations (
 );
 
 -- 2. Utilisateurs de la plateforme (Super Admin + Bureaux des associations)
-CREATE TABLE utilisateurs (
+CREATE TABLE IF NOT EXISTS utilisateurs (
     id SERIAL PRIMARY KEY,
     association_id INT REFERENCES associations(id) ON DELETE CASCADE, -- NULL uniquement pour le Super Admin
     nom_complet VARCHAR(150) NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE utilisateurs (
 );
 
 -- 3. Membres enregistrés dans chaque association
-CREATE TABLE membres (
+CREATE TABLE IF NOT EXISTS membres (
     id SERIAL PRIMARY KEY,
     association_id INT NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
     matricule VARCHAR(50),
@@ -38,10 +38,10 @@ CREATE TABLE membres (
 );
 
 -- Index pour accélérer la recherche sur des milliers de membres
-CREATE INDEX idx_membres_asso_nom ON membres(association_id, nom, prenoms);
+CREATE INDEX IF NOT EXISTS idx_membres_asso_nom ON membres(association_id, nom, prenoms);
 
 -- 4. Cotisations mensuelles par membre
-CREATE TABLE cotisations (
+CREATE TABLE IF NOT EXISTS cotisations (
     id SERIAL PRIMARY KEY,
     association_id INT NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
     membre_id INT NOT NULL REFERENCES membres(id) ON DELETE RESTRICT,
@@ -57,10 +57,10 @@ CREATE TABLE cotisations (
     UNIQUE (membre_id, annee, mois)
 );
 
-CREATE INDEX idx_cotisations_asso_annee ON cotisations(association_id, annee, mois);
+CREATE INDEX IF NOT EXISTS idx_cotisations_asso_annee ON cotisations(association_id, annee, mois);
 
 -- 5. Dons (provenant d'un membre ou d'un bienfaiteur externe)
-CREATE TABLE dons (
+CREATE TABLE IF NOT EXISTS dons (
     id SERIAL PRIMARY KEY,
     association_id INT NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
     membre_id INT REFERENCES membres(id) ON DELETE SET NULL, -- Optionnel si donateur externe
@@ -72,10 +72,10 @@ CREATE TABLE dons (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_dons_asso ON dons(association_id, date_don);
+CREATE INDEX IF NOT EXISTS idx_dons_asso ON dons(association_id, date_don);
 
 -- 6. Dépenses de l'association
-CREATE TABLE depenses (
+CREATE TABLE IF NOT EXISTS depenses (
     id SERIAL PRIMARY KEY,
     association_id INT NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
     libelle VARCHAR(200) NOT NULL,
@@ -88,10 +88,10 @@ CREATE TABLE depenses (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_depenses_asso ON depenses(association_id, date_depense);
+CREATE INDEX IF NOT EXISTS idx_depenses_asso ON depenses(association_id, date_depense);
 
 -- 7. Journal d'audit (traçabilité anti-fraude)
-CREATE TABLE audit_logs (
+CREATE TABLE IF NOT EXISTS audit_logs (
     id SERIAL PRIMARY KEY,
     association_id INT REFERENCES associations(id) ON DELETE CASCADE,
     utilisateur_id INT REFERENCES utilisateurs(id) ON DELETE SET NULL,
