@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AssoManager — Gestion d'Associations & Cotisations</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- BARRE DE NAVIGATION -->
+  <nav class="bg-emerald-800 text-white shadow">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-xl tracking-tight">AssoManager</span>
+        <span id="nav-badge" class="hidden text-xs bg-emerald-700 px-2 py-0.5 rounded"></span>
+      </div>
+      <div id="nav-actions" class="hidden flex items-center gap-4">
+        <span id="nav-user-role" class="text-sm text-emerald-100"></span>
+        <button onclick="logout()" class="bg-emerald-900 hover:bg-emerald-950 px-3 py-1.5 rounded text-sm font-medium">
+          Déconnexion
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ZONE DE NOTIFICATION -->
+  <div id="alert-box" class="hidden max-w-7xl mx-auto px-4 mt-4">
+    <div id="alert-content" class="p-3 rounded-lg text-sm font-medium"></div>
+  </div>
+
+  <!-- 1. ÉCRAN CONNEXION / INSCRIPTION ASSOCIATION -->
+  <main id="view-auth" class="max-w-md mx-auto mt-10 px-4">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="grid grid-cols-2 border-b border-slate-200 text-center font-medium text-sm">
+        <button id="tab-login" onclick="switchAuthTab('login')" class="py-3 bg-emerald-50 text-emerald-800 border-b-2 border-emerald-700">
+          Connexion
+        </button>
+        <button id="tab-register" onclick="switchAuthTab('register')" class="py-3 text-slate-500 hover:text-slate-700">
+          Inscrire une association
+        </button>
+      </div>
+
+      <!-- Formulaire Connexion -->
+      <form id="form-login" onsubmit="handleLogin(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-sm font-medium mb-1">Adresse email</label>
+          <input type="email" id="login-email" required placeholder="exemple@association.org"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Mot de passe</label>
+          <input type="password" id="login-password" required placeholder="••••••••"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" />
+        </div>
+        <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-2.5 rounded-lg text-sm">
+          Se connecter
+        </button>
+      </form>
+
+      <!-- Formulaire Inscription Nouvelle Association -->
+      <form id="form-register" onsubmit="handleRegister(event)" class="hidden p-6 space-y-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Nom de l'association *</label>
+          <input type="text" id="reg-nom" required placeholder="Ex: Mutuelle des Ressortissants..."
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium mb-1">Sigle</label>
+            <input type="text" id="reg-sigle" placeholder="Ex: MRCI"
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Devise</label>
+            <select id="reg-devise" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              <option value="XOF">XOF (FCFA BCEAO)</option>
+              <option value="XAF">XAF (FCFA BEAC)</option>
+              <option value="GNF">GNF (Franc Guinéen)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="USD">USD ($)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Cotisation mensuelle standard *</label>
+          <input type="number" id="reg-cotisation" required min="0" value="5000"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <hr class="my-2" />
+        <div>
+          <label class="block text-xs font-medium mb-1">Nom complet du responsable *</label>
+          <input type="text" id="reg-admin-nom" required placeholder="Prénom et Nom"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium mb-1">Email responsable *</label>
+            <input type="email" id="reg-admin-email" required placeholder="bureau@asso.org"
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1">Téléphone</label>
+            <input type="text" id="reg-admin-tel" placeholder="+225..."
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Mot de passe (8 caractères min.) *</label>
+          <input type="password" id="reg-admin-pass" required minlength="8"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-2.5 rounded-lg text-sm">
+          Créer le compte association
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- 2. ÉCRAN SUPER ADMIN (VALIDATION DES ASSOCIATIONS CLIENTES) -->
+  <section id="view-super-admin" class="hidden max-w-7xl mx-auto px-4 py-8">
+    <div class="flex justify-between items-center mb-6">
+      <h1 class="text-2xl font-bold text-slate-800">Administration Plateforme — Associations</h1>
+      <button onclick="loadAssociations()" class="bg-slate-200 hover:bg-slate-300 px-3 py-1.5 rounded text-sm">
+        Actualiser
+      </button>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
+          <tr>
+            <th class="px-4 py-3">ID</th>
+            <th class="px-4 py-3">Association</th>
+            <th class="px-4 py-3">Sigle</th>
+            <th class="px-4 py-3">Cotisation défaut</th>
+            <th class="px-4 py-3">Statut</th>
+            <th class="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-associations" class="divide-y divide-slate-200"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 3. ÉCRAN ESPACE ASSOCIATION (BUREAU / TRÉSORIER) -->
+  <section id="view-asso" class="hidden max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <!-- En-tête & Cartes de Balance -->
+    <div>
+      <h1 id="asso-title" class="text-2xl font-bold text-slate-800 mb-4">Tableau de bord</h1>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-emerald-700 text-white p-5 rounded-xl shadow-sm">
+          <p class="text-emerald-100 text-xs uppercase font-semibold">Balance (Solde Actuel)</p>
+          <p id="kpi-solde" class="text-2xl font-bold mt-1">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+          <p class="text-slate-500 text-xs uppercase font-semibold">Total Cotisations</p>
+          <p id="kpi-cotisations" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+          <p class="text-slate-500 text-xs uppercase font-semibold">Total Dons</p>
+          <p id="kpi-dons" class="text-2xl font-bold text-blue-700 mt-1">0</p>
+        </div>
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+          <p class="text-slate-500 text-xs uppercase font-semibold">Total Dépenses</p>
+          <p id="kpi-depenses" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Onglets Métiers -->
+    <div class="border-b border-slate-200 flex gap-2 overflow-x-auto">
+      <button onclick="switchAssoTab('grille')" id="atab-grille" class="asso-tab px-4 py-2.5 text-sm font-medium border-b-2 border-emerald-700 text-emerald-800">
+        Suivi Cotisations (Grille)
+      </button>
+      <button onclick="switchAssoTab('membres')" id="atab-membres" class="asso-tab px-4 py-2.5 text-sm font-medium text-slate-500 hover:text-slate-700">
+        Membres & Import Excel
+      </button>
+      <button onclick="switchAssoTab('dons')" id="atab-dons" class="asso-tab px-4 py-2.5 text-sm font-medium text-slate-500 hover:text-slate-700">
+        Dons
+      </button>
+      <button onclick="switchAssoTab('depenses')" id="atab-depenses" class="asso-tab px-4 py-2.5 text-sm font-medium text-slate-500 hover:text-slate-700">
+        Dépenses
+      </button>
+    </div>
+
+    <!-- ONGLET A : GRILLE ANNUELLE DES COTISATIONS -->
+    <div id="panel-grille" class="space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap gap-3 justify-between items-center">
+        <div class="flex flex-wrap gap-2 items-center">
+          <select id="grille-annee" onchange="loadGrille()" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-medium">
+            <option value="2025">Année 2025</option>
+            <option value="2026" selected>Année 2026</option>
+            <option value="2027">Année 2027</option>
+          </select>
+          <input type="text" id="grille-search" onkeyup="loadGrille()" placeholder="Rechercher un membre..."
+            class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-60" />
+        </div>
+        <button onclick="toggleForm('box-new-cotisation')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-sm font-medium">
+          + Encaisser une cotisation
+        </button>
+      </div>
+
+      <!-- Formulaire Encaissement Cotisation -->
+      <form id="box-new-cotisation" onsubmit="handleCreateCotisation(event)" class="hidden bg-emerald-50 border border-emerald-200 p-4 rounded-xl grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium mb-1">Membre *</label>
+          <select id="cot-membre-id" required class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Mois *</label>
+          <select id="cot-mois" required class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm">
+            <option value="1">1 - Janvier</option>
+            <option value="2">2 - Février</option>
+            <option value="3">3 - Mars</option>
+            <option value="4">4 - Avril</option>
+            <option value="5">5 - Mai</option>
+            <option value="6">6 - Juin</option>
+            <option value="7">7 - Juillet</option>
+            <option value="8">8 - Août</option>
+            <option value="9">9 - Septembre</option>
+            <option value="10">10 - Octobre</option>
+            <option value="11">11 - Novembre</option>
+            <option value="12">12 - Décembre</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Montant *</label>
+          <input type="number" id="cot-montant" required min="1" value="5000" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Mode</label>
+          <select id="cot-mode" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm">
+            <option value="MOBILE_MONEY">Mobile Money</option>
+            <option value="ESPECES">Espèces</option>
+            <option value="VIREMENT">Virement</option>
+            <option value="CHEQUE">Chèque</option>
+          </select>
+        </div>
+        <div>
+          <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-2 px-4 rounded-lg text-sm font-medium">
+            Valider
+          </button>
+        </div>
+      </form>
+
+      <!-- Tableau Matriciel Jan-Déc -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-100 text-slate-600 uppercase">
+            <tr>
+              <th class="px-3 py-3">Matricule</th>
+              <th class="px-3 py-3">Membre</th>
+              <th class="px-2 py-3 text-center">Jan</th>
+              <th class="px-2 py-3 text-center">Fév</th>
+              <th class="px-2 py-3 text-center">Mar</th>
+              <th class="px-2 py-3 text-center">Avr</th>
+              <th class="px-2 py-3 text-center">Mai</th>
+              <th class="px-2 py-3 text-center">Juin</th>
+              <th class="px-2 py-3 text-center">Juil</th>
+              <th class="px-2 py-3 text-center">Août</th>
+              <th class="px-2 py-3 text-center">Sep</th>
+              <th class="px-2 py-3 text-center">Oct</th>
+              <th class="px-2 py-3 text-center">Nov</th>
+              <th class="px-2 py-3 text-center">Déc</th>
+              <th class="px-3 py-3 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-grille" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ONGLET B : MEMBRES & IMPORT EXCEL -->
+    <div id="panel-membres" class="hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap gap-3 justify-between items-center">
+        <input type="text" id="membre-search" onkeyup="loadMembres()" placeholder="Filtrer par nom ou matricule..."
+          class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-64" />
+        <div class="flex flex-wrap gap-2">
+          <button onclick="toggleForm('box-import-excel')" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            Importer Excel / CSV
+          </button>
+          <button onclick="toggleForm('box-new-membre')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-sm font-medium">
+            + Ajouter un membre
+          </button>
+        </div>
+      </div>
+
+      <!-- Import Excel -->
+      <form id="box-import-excel" onsubmit="handleImportExcel(event)" class="hidden bg-slate-100 border border-slate-300 p-4 rounded-xl flex flex-wrap gap-4 items-center justify-between">
+        <div>
+          <p class="text-sm font-semibold">Importation massive (.xlsx ou .csv)</p>
+          <p class="text-xs text-slate-600">Colonnes attendues : <code>matricule</code>, <code>nom</code>, <code>prenoms</code>, <code>telephone</code>, <code>email</code></p>
+        </div>
+        <div class="flex gap-2 items-center">
+          <input type="file" id="import-file" accept=".xlsx,.csv" required class="text-sm" />
+          <button type="submit" class="bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium">Lancer l'import</button>
+        </div>
+      </form>
+
+      <!-- Ajout Membre Unitaire -->
+      <form id="box-new-membre" onsubmit="handleCreateMembre(event)" class="hidden bg-emerald-50 border border-emerald-200 p-4 rounded-xl grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+        <div>
+          <label class="block text-xs font-medium mb-1">Matricule (optionnel)</label>
+          <input type="text" id="mem-matricule" placeholder="Auto (ex: SIGLE-0001)" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Nom *</label>
+          <input type="text" id="mem-nom" required class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Prénoms *</label>
+          <input type="text" id="mem-prenoms" required class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Téléphone</label>
+          <input type="text" id="mem-tel" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="bg-emerald-700 text-white py-2 px-4 rounded-lg text-sm font-medium">Enregistrer</button>
+      </form>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
+            <tr>
+              <th class="px-4 py-3">Matricule</th>
+              <th class="px-4 py-3">Nom & Prénoms</th>
+              <th class="px-4 py-3">Téléphone</th>
+              <th class="px-4 py-3">Date d'adhésion</th>
+              <th class="px-4 py-3">Statut</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-membres" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ONGLET C : DONS -->
+    <div id="panel-dons" class="hidden space-y-4">
+      <form onsubmit="handleCreateDon(event)" class="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+        <div>
+          <label class="block text-xs font-medium mb-1">Nom du donateur *</label>
+          <input type="text" id="don-nom" required placeholder="Ex: M. Kouadio / Membre..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Montant *</label>
+          <input type="number" id="don-montant" required min="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Motif</label>
+          <input type="text" id="don-motif" placeholder="Ex: Soutien événement annuel" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white py-2 px-4 rounded-lg text-sm font-medium">+ Enregistrer le don</button>
+      </form>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
+            <tr>
+              <th class="px-4 py-3">Date</th>
+              <th class="px-4 py-3">Donateur</th>
+              <th class="px-4 py-3">Motif</th>
+              <th class="px-4 py-3 text-right">Montant</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-dons" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ONGLET D : DÉPENSES -->
+    <div id="panel-depenses" class="hidden space-y-4">
+      <form onsubmit="handleCreateDepense(event)" class="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-medium mb-1">Libellé de la dépense *</label>
+          <input type="text" id="dep-libelle" required placeholder="Ex: Assistance décès membre..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Catégorie</label>
+          <select id="dep-categorie" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            <option value="ASSISTANCE_SOCIALE">Assistance sociale</option>
+            <option value="EVENEMENT">Événement / Réunion</option>
+            <option value="FONCTIONNEMENT">Fonctionnement</option>
+            <option value="INVESTISSEMENT">Investissement</option>
+            <option value="AUTRE">Autre</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Montant *</label>
+          <input type="number" id="dep-montant" required min="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white py-2 px-4 rounded-lg text-sm font-medium">+ Enregistrer dépense</button>
+      </form>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
+            <tr>
+              <th class="px-4 py-3">Date</th>
+              <th class="px-4 py-3">Libellé</th>
+              <th class="px-4 py-3">Catégorie</th>
+              <th class="px-4 py-3 text-right">Montant</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-depenses" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const API_URL = "http://localhost:8000";
+    let currentDevise = "XOF";
+
+    function showAlert(message, isError = false) {
+      const box = document.getElementById("alert-box");
+      const content = document.getElementById("alert-content");
+      content.textContent = message;
+      content.className = isError
+        ? "p-3 rounded-lg text-sm font-medium bg-rose-100 text-rose-800 border border-rose-200"
+        : "p-3 rounded-lg text-sm font-medium bg-emerald-100 text-emerald-800 border border-emerald-200";
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 5000);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+      }[m]));
+    }
+
+    function formatMoney(val) {
+      return Number(val || 0).toLocaleString("fr-FR") + " " + currentDevise;
+    }
+
+    async function apiFetch(endpoint, options = {}) {
+      const token = localStorage.getItem("token");
+      const headers = options.headers || {};
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      if (!(options.body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+      }
+      const res = await fetch(API_URL + endpoint, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401) logout();
+        const msg = Array.isArray(data.detail) ? data.detail.map(e => e.msg).join(" | ") : (data.detail || "Erreur serveur"); throw new Error(msg);
+      }
+      return data;
+    }
+
+    function switchAuthTab(tab) {
+      const isLogin = tab === "login";
+      document.getElementById("form-login").classList.toggle("hidden", !isLogin);
+      document.getElementById("form-register").classList.toggle("hidden", isLogin);
+      document.getElementById("tab-login").className = isLogin
+        ? "py-3 bg-emerald-50 text-emerald-800 border-b-2 border-emerald-700"
+        : "py-3 text-slate-500 hover:text-slate-700";
+      document.getElementById("tab-register").className = !isLogin
+        ? "py-3 bg-emerald-50 text-emerald-800 border-b-2 border-emerald-700"
+        : "py-3 text-slate-500 hover:text-slate-700";
+    }
+
+    function toggleForm(id) {
+      document.getElementById(id).classList.toggle("hidden");
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      try {
+        const data = await apiFetch("/auth/login", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("login-email").value,
+            mot_de_passe: document.getElementById("login-password").value
+          })
+        });
+        localStorage.setItem("token", data.access_token);
+        localStorage.setItem("role", data.role);
+        initApp();
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      try {
+        const res = await apiFetch("/auth/inscription-association", {
+          method: "POST",
+          body: JSON.stringify({
+            nom_association: document.getElementById("reg-nom").value,
+            sigle: document.getElementById("reg-sigle").value || null,
+            devise: document.getElementById("reg-devise").value,
+            cotisation_mensuelle_defaut: Number(document.getElementById("reg-cotisation").value),
+            admin_nom_complet: document.getElementById("reg-admin-nom").value,
+            admin_email: document.getElementById("reg-admin-email").value,
+            admin_telephone: document.getElementById("reg-admin-tel").value || null,
+            admin_mot_de_passe: document.getElementById("reg-admin-pass").value
+          })
+        });
+        showAlert(res.message);
+        switchAuthTab("login");
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    function logout() {
+      localStorage.clear();
+      document.getElementById("view-auth").classList.remove("hidden");
+      document.getElementById("view-super-admin").classList.add("hidden");
+      document.getElementById("view-asso").classList.add("hidden");
+      document.getElementById("nav-actions").classList.add("hidden");
+      document.getElementById("nav-badge").classList.add("hidden");
+    }
+
+    async function initApp() {
+      const token = localStorage.getItem("token");
+      const role = localStorage.getItem("role");
+      if (!token) return;
+
+      document.getElementById("view-auth").classList.add("hidden");
+      document.getElementById("nav-actions").classList.remove("hidden");
+      document.getElementById("nav-user-role").textContent = role;
+
+      if (role === "SUPER_ADMIN") {
+        document.getElementById("view-super-admin").classList.remove("hidden");
+        loadAssociations();
+      } else {
+        document.getElementById("view-asso").classList.remove("hidden");
+        await loadBalance();
+        await loadMembres();
+        await loadGrille();
+        await loadDons();
+        await loadDepenses();
+      }
+    }
+
+    // --- SUPER ADMIN ---
+    async function loadAssociations() {
+      try {
+        const list = await apiFetch("/super-admin/associations");
+        const tbody = document.getElementById("tbody-associations");
+        tbody.innerHTML = list.map(a => `
+          <tr>
+            <td class="px-4 py-3 font-mono">${a.id}</td>
+            <td class="px-4 py-3 font-medium">${escapeHtml(a.nom)}</td>
+            <td class="px-4 py-3">${escapeHtml(a.sigle || "-")}</td>
+            <td class="px-4 py-3">${Number(a.cotisation_mensuelle_defaut).toLocaleString("fr-FR")} ${escapeHtml(a.devise)}</td>
+            <td class="px-4 py-3">
+              <span class="px-2 py-0.5 rounded text-xs font-semibold ${
+                a.statut === 'ACTIF' ? 'bg-emerald-100 text-emerald-800' :
+                a.statut === 'SUSPENDU' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+              }">${escapeHtml(a.statut)}</span>
+            </td>
+            <td class="px-4 py-3 text-right space-x-2">
+              <button onclick="setAssoStatut(${a.id}, 'ACTIF')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs">Activer</button>
+              <button onclick="setAssoStatut(${a.id}, 'SUSPENDU')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded text-xs">Suspendre</button>
+            </td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function setAssoStatut(id, statut) {
+      try {
+        await apiFetch(`/super-admin/associations/${id}/statut?statut=${statut}`, { method: "PATCH" });
+        showAlert(`Statut mis à jour : ${statut}`);
+        loadAssociations();
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    // --- ESPACE ASSOCIATION ---
+    function switchAssoTab(tab) {
+      ["grille", "membres", "dons", "depenses"].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tab);
+        document.getElementById(`atab-${t}`).className = t === tab
+          ? "asso-tab px-4 py-2.5 text-sm font-medium border-b-2 border-emerald-700 text-emerald-800"
+          : "asso-tab px-4 py-2.5 text-sm font-medium text-slate-500 hover:text-slate-700";
+      });
+    }
+
+    async function loadBalance() {
+      try {
+        const b = await apiFetch("/balance");
+        currentDevise = b.devise || "XOF";
+        document.getElementById("asso-title").textContent = b.association_nom;
+        const badge = document.getElementById("nav-badge");
+        badge.textContent = b.association_nom;
+        badge.classList.remove("hidden");
+
+        document.getElementById("kpi-solde").textContent = formatMoney(b.solde_actuel);
+        document.getElementById("kpi-cotisations").textContent = formatMoney(b.total_cotisations);
+        document.getElementById("kpi-dons").textContent = formatMoney(b.total_dons);
+        document.getElementById("kpi-depenses").textContent = formatMoney(b.total_depenses);
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function loadMembres() {
+      const q = document.getElementById("membre-search").value;
+      const list = await apiFetch(`/membres?recherche=${encodeURIComponent(q)}&limit=200`);
+      document.getElementById("tbody-membres").innerHTML = list.map(m => `
+        <tr>
+          <td class="px-4 py-3 font-mono text-xs">${escapeHtml(m.matricule || "-")}</td>
+          <td class="px-4 py-3 font-medium">${escapeHtml(m.nom)} ${escapeHtml(m.prenoms)}</td>
+          <td class="px-4 py-3">${escapeHtml(m.telephone || "-")}</td>
+          <td class="px-4 py-3">${escapeHtml(m.date_adhesion)}</td>
+          <td class="px-4 py-3"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">${escapeHtml(m.statut)}</span></td>
+        </tr>
+      `).join("");
+
+      // Met à jour la liste déroulante d'encaissement
+      const select = document.getElementById("cot-membre-id");
+      select.innerHTML = list.map(m =>
+        `<option value="${m.id}">${escapeHtml(m.matricule ? m.matricule + ' - ' : '')}${escapeHtml(m.nom)} ${escapeHtml(m.prenoms)}</option>`
+      ).join("");
+    }
+
+    async function handleCreateMembre(e) {
+      e.preventDefault();
+      try {
+        await apiFetch("/membres", {
+          method: "POST",
+          body: JSON.stringify({
+            matricule: document.getElementById("mem-matricule").value || null,
+            nom: document.getElementById("mem-nom").value,
+            prenoms: document.getElementById("mem-prenoms").value,
+            telephone: document.getElementById("mem-tel").value || null
+          })
+        });
+        e.target.reset();
+        showAlert("Membre enregistré !");
+        loadMembres();
+        loadGrille();
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function handleImportExcel(e) {
+      e.preventDefault();
+      const fileInput = document.getElementById("import-file");
+      if (!fileInput.files.length) return;
+      const formData = new FormData();
+      formData.append("file", fileInput.files[0]);
+      try {
+        const res = await apiFetch("/membres/import", { method: "POST", body: formData });
+        e.target.reset();
+        showAlert(`${res.membres_importes} membre(s) importé(s), ${res.lignes_ignorees} ligne(s) ignorée(s).`);
+        loadMembres();
+        loadGrille();
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function loadGrille() {
+      const annee = document.getElementById("grille-annee").value;
+      const q = document.getElementById("grille-search").value;
+      const data = await apiFetch(`/cotisations/grille/${annee}?recherche=${encodeURIComponent(q)}`);
+      document.getElementById("tbody-grille").innerHTML = data.membres.map(row => {
+        let cells = "";
+        for (let m = 1; m <= 12; m++) {
+          const val = row.mois[m] || 0;
+          cells += val > 0
+            ? `<td class="px-2 py-2.5 text-center bg-emerald-50 text-emerald-800 font-semibold">${val.toLocaleString("fr-FR")}</td>`
+            : `<td onclick="prefillCotisation(${row.membre_id}, ${m})" title="Cliquer pour encaisser" class="px-2 py-2.5 text-center text-slate-300 hover:bg-amber-50 cursor-pointer">—</td>`;
+        }
+        return `
+          <tr>
+            <td class="px-3 py-2.5 font-mono">${escapeHtml(row.matricule || "-")}</td>
+            <td class="px-3 py-2.5 font-medium whitespace-nowrap">${escapeHtml(row.nom_complet)}</td>
+            ${cells}
+            <td class="px-3 py-2.5 text-right font-bold whitespace-nowrap">${formatMoney(row.total_annuel)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function prefillCotisation(membreId, mois) {
+      document.getElementById("box-new-cotisation").classList.remove("hidden");
+      document.getElementById("cot-membre-id").value = membreId;
+      document.getElementById("cot-mois").value = mois;
+    }
+
+    async function handleCreateCotisation(e) {
+      e.preventDefault();
+      try {
+        await apiFetch("/cotisations", {
+          method: "POST",
+          body: JSON.stringify({
+            membre_id: Number(document.getElementById("cot-membre-id").value),
+            annee: Number(document.getElementById("grille-annee").value),
+            mois: Number(document.getElementById("cot-mois").value),
+            montant: Number(document.getElementById("cot-montant").value),
+            mode_paiement: document.getElementById("cot-mode").value
+          })
+        });
+        showAlert("Cotisation encaissée !");
+        loadBalance();
+        loadGrille();
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function loadDons() {
+      const list = await apiFetch("/dons");
+      document.getElementById("tbody-dons").innerHTML = list.map(d => `
+        <tr>
+          <td class="px-4 py-3">${escapeHtml(d.date_don)}</td>
+          <td class="px-4 py-3 font-medium">${escapeHtml(d.donateur_nom)}</td>
+          <td class="px-4 py-3 text-slate-600">${escapeHtml(d.motif || "-")}</td>
+          <td class="px-4 py-3 text-right font-semibold text-blue-700">${formatMoney(d.montant)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function handleCreateDon(e) {
+      e.preventDefault();
+      try {
+        await apiFetch("/dons", {
+          method: "POST",
+          body: JSON.stringify({
+            donateur_nom: document.getElementById("don-nom").value,
+            montant: Number(document.getElementById("don-montant").value),
+            motif: document.getElementById("don-motif").value || null
+          })
+        });
+        e.target.reset();
+        showAlert("Don enregistré !");
+        loadBalance();
+        loadDons();
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function loadDepenses() {
+      const list = await apiFetch("/depenses");
+      document.getElementById("tbody-depenses").innerHTML = list.map(d => `
+        <tr>
+          <td class="px-4 py-3">${escapeHtml(d.date_depense)}</td>
+          <td class="px-4 py-3 font-medium">${escapeHtml(d.libelle)}</td>
+          <td class="px-4 py-3"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs">${escapeHtml(d.categorie)}</span></td>
+          <td class="px-4 py-3 text-right font-semibold text-rose-600">${formatMoney(d.montant)}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function handleCreateDepense(e) {
+      e.preventDefault();
+      try {
+        await apiFetch("/depenses", {
+          method: "POST",
+          body: JSON.stringify({
+            libelle: document.getElementById("dep-libelle").value,
+            categorie: document.getElementById("dep-categorie").value,
+            montant: Number(document.getElementById("dep-montant").value)
+          })
+        });
+        e.target.reset();
+        showAlert("Dépense enregistrée !");
+        loadBalance();
+        loadDepenses();
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
