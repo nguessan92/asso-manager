@@ -7,3 +7,5 @@ pyjwt
 bcrypt
 openpyxl
 python-multipart
+reportlab
+fpdf2

@@ -1,3 +1,4 @@
+from exports import router as exports_router
 import csv
 import io
 import re
@@ -18,9 +19,11 @@ from models import Association, Utilisateur, Membre, Cotisation, Don, Depense
 from schemas import (
     AssociationInscription, LoginRequest, TokenResponse,
     ChangePasswordRequest, ForgotPasswordRequest, AdminResetPasswordRequest,
-    MembreCreate, MembreOut, CotisationCreate, DonCreate, DepenseCreate, BalanceOut
+    BureauAdminCreate, MembreCreate, MembreOut, CotisationCreate, DonCreate, DepenseCreate, BalanceOut
 )
 from auth import hash_password, verify_password, create_access_token, get_current_user, require_active_association
+from audit import router as audit_router, enregistrer_audit, init_audit_table
+from membre_portal import router as membre_portal_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -30,6 +33,7 @@ async def lifespan(app: FastAPI):
             existe = conn.execute(text("SELECT to_regclass('public.associations')")).scalar()
             if not existe:
                 conn.exec_driver_sql(init_sql.read_text(encoding="utf-8"))
+    init_audit_table(engine)
     db = SessionLocal()
     try:
         admin_existe = db.query(Utilisateur).filter(Utilisateur.role == "SUPER_ADMIN").first()
@@ -48,6 +52,8 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="AssoManager API - Plateforme Multi-Associations", lifespan=lifespan)
+app.include_router(audit_router)
+app.include_router(membre_portal_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -88,7 +94,7 @@ def obtenir_dernier_numero_matricule(db: Session, association_id: int, prefixe: 
 def normaliser_telephone(tel: str) -> str:
     return re.sub(r"[\s\-\.\(\)]", "", (tel or "").strip())
 
-# --- 1. AUTHENTIFICATION, INSCRIPTION & MOTS DE PASSE ---
+# --- 1. AUTHENTIFICATION, PROFILS & MOTS DE PASSE ---
 
 @app.post("/auth/inscription-association", status_code=201)
 def inscrire_association(data: AssociationInscription, db: Session = Depends(get_db)):
@@ -131,6 +137,73 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
         association_id=user.association_id
     )
 
+@app.get("/auth/profils-admin")
+def lister_profils_admin_connecte(
+    user: Utilisateur = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if user.role == "SUPER_ADMIN":
+        profils = (
+            db.query(Utilisateur)
+            .filter(Utilisateur.role == "SUPER_ADMIN")
+            .order_by(Utilisateur.id.asc())
+            .all()
+        )
+    else:
+        profils = (
+            db.query(Utilisateur)
+            .filter(Utilisateur.association_id == user.association_id)
+            .order_by(Utilisateur.id.asc())
+            .all()
+        )
+
+    return {
+        "utilisateur_courant": {
+            "id": user.id,
+            "nom_complet": user.nom_complet,
+            "email": user.email,
+            "telephone": user.telephone,
+            "role": user.role,
+        },
+        "profils_admin": [
+            {
+                "id": p.id,
+                "nom_complet": p.nom_complet,
+                "email": p.email,
+                "telephone": p.telephone,
+                "role": p.role,
+                "actif": p.actif,
+            }
+            for p in profils
+        ],
+    }
+
+@app.post("/association/profils-admin", status_code=201)
+def ajouter_profil_admin_bureau(
+    data: BureauAdminCreate,
+    user: Utilisateur = Depends(require_active_association),
+    db: Session = Depends(get_db)
+):
+    if user.role != "ADMIN_ASSO":
+        raise HTTPException(status_code=403, detail="Seul l'administrateur principal peut créer des profils admin")
+    if data.role not in ("ADMIN_ASSO", "TRESORIER", "SECRETAIRE"):
+        raise HTTPException(status_code=400, detail="Profil invalide (ADMIN_ASSO, TRESORIER ou SECRETAIRE)")
+    if db.query(Utilisateur).filter(Utilisateur.email == data.email).first():
+        raise HTTPException(status_code=400, detail="Cet email est déjà utilisé")
+
+    nouveau_profil = Utilisateur(
+        association_id=user.association_id,
+        nom_complet=data.nom_complet,
+        email=data.email,
+        telephone=data.telephone,
+        mot_de_passe_hash=hash_password(data.mot_de_passe),
+        role=data.role
+    )
+    db.add(nouveau_profil)
+    enregistrer_audit(db, user, 'CREATION_PROFIL_BUREAU', f'Création du profil {data.role} pour {data.nom_complet} ({data.email})')
+    db.commit()
+    return {"message": f"Profil {data.role} créé pour {data.nom_complet}"}
+
 @app.post("/auth/changer-mot-de-passe")
 def changer_mot_de_passe(
     data: ChangePasswordRequest,
@@ -140,6 +213,7 @@ def changer_mot_de_passe(
     if not verify_password(data.ancien_mot_de_passe, user.mot_de_passe_hash):
         raise HTTPException(status_code=400, detail="L'ancien mot de passe est incorrect")
     user.mot_de_passe_hash = hash_password(data.nouveau_mot_de_passe)
+    enregistrer_audit(db, user, 'CHANGEMENT_MOT_DE_PASSE', 'Modification personnelle du mot de passe')
     db.commit()
     return {"message": "Votre mot de passe a été modifié avec succès"}
 
@@ -154,6 +228,7 @@ def reinitialiser_mot_de_passe(data: ForgotPasswordRequest, db: Session = Depend
     if normaliser_telephone(user.telephone) != normaliser_telephone(data.telephone):
         raise HTTPException(status_code=400, detail="Email ou numéro de téléphone incorrect")
     user.mot_de_passe_hash = hash_password(data.nouveau_mot_de_passe)
+    enregistrer_audit(db, user, 'CHANGEMENT_MOT_DE_PASSE', 'Modification personnelle du mot de passe')
     db.commit()
     return {"message": "Mot de passe réinitialisé avec succès. Vous pouvez vous connecter."}
 
@@ -302,6 +377,7 @@ def ajouter_membre(
 
     membre = Membre(association_id=user.association_id, **payload)
     db.add(membre)
+    enregistrer_audit(db, user, 'AJOUT_MEMBRE', f'Inscription de {payload["nom"]} {payload["prenoms"]} ({payload["matricule"]})')
     try:
         db.commit()
         db.refresh(membre)
@@ -387,6 +463,8 @@ async def importer_membres(
         matricules_existants.add(matricule)
         ajoutes += 1
 
+    if ajoutes > 0:
+        enregistrer_audit(db, user, 'IMPORT_MEMBRES', f'Importation massive de {ajoutes} membre(s) depuis {file.filename}')
     db.commit()
     return {
         "message": "Importation terminée",
@@ -431,6 +509,7 @@ def enregistrer_cotisation(
         **data.model_dump(exclude_none=True)
     )
     db.add(cotisation)
+    enregistrer_audit(db, user, 'ENCAISSEMENT_COTISATION', f'Cotisation {data.mois:02d}/{data.annee} de {data.montant} ({data.mode_paiement}) pour {membre.nom} {membre.prenoms} [{membre.matricule}]')
     try:
         db.commit()
     except IntegrityError:
@@ -476,7 +555,28 @@ def grille_cotisations_annuelle(
             "mois": mois_membre,
             "total_annuel": sum(mois_membre.values())
         })
-    return {"annee": annee, "membres": resultat}
+
+    # Calcul des totaux mensuels globaux de l'association sur l'année
+    totaux_rows = (
+        db.query(Cotisation.mois, func.coalesce(func.sum(Cotisation.montant), 0))
+        .filter(
+            Cotisation.association_id == user.association_id,
+            Cotisation.annee == annee
+        )
+        .group_by(Cotisation.mois)
+        .all()
+    )
+    totaux_mensuels = {mois: 0.0 for mois in range(1, 13)}
+    for mois_num, somme in totaux_rows:
+        if 1 <= mois_num <= 12:
+            totaux_mensuels[mois_num] = float(somme)
+
+    return {
+        "annee": annee,
+        "membres": resultat,
+        "totaux_mensuels": totaux_mensuels,
+        "total_general_annuel": sum(totaux_mensuels.values())
+    }
 
 @app.post("/dons", status_code=201)
 def enregistrer_don(
@@ -490,6 +590,7 @@ def enregistrer_don(
         **data.model_dump(exclude_none=True)
     )
     db.add(don)
+    enregistrer_audit(db, user, 'ENREGISTREMENT_DON', f'Don de {data.montant} reçu de {data.donateur_nom}' + (f' ({data.motif})' if data.motif else ''))
     db.commit()
     return {"message": "Don enregistré avec succès"}
 
@@ -518,6 +619,7 @@ def enregistrer_depense(
         **data.model_dump(exclude_none=True)
     )
     db.add(depense)
+    enregistrer_audit(db, user, 'ENREGISTREMENT_DEPENSE', f'Dépense [{data.categorie}] de {data.montant} : {data.libelle}')
     db.commit()
     return {"message": "Dépense enregistrée avec succès"}
 
@@ -545,7 +647,17 @@ def consulter_balance(
     ).mappings().first()
     if not row:
         raise HTTPException(status_code=404, detail="Balance introuvable")
-    return row
+    nb_membres = (
+        db.query(func.count(Membre.id))
+        .filter(Membre.association_id == user.association_id)
+        .scalar()
+        or 0
+    )
+    data = dict(row)
+    data["nombre_membres"] = nb_membres
+    return data
+
+app.include_router(exports_router)
 
 FRONTEND_FILE = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
 

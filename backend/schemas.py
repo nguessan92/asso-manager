@@ -35,6 +35,18 @@ class ForgotPasswordRequest(BaseModel):
 class AdminResetPasswordRequest(BaseModel):
     nouveau_mot_de_passe: str = Field(min_length=8)
 
+class BureauAdminCreate(BaseModel):
+    nom_complet: str
+    email: EmailStr
+    telephone: Optional[str] = None
+    role: str = "TRESORIER"
+    mot_de_passe: str = Field(min_length=8)
+
+class MembreConsultationRequest(BaseModel):
+    matricule: str
+    telephone: str
+    annee: Optional[int] = None
+
 class MembreCreate(BaseModel):
     matricule: Optional[str] = None
     nom: str
@@ -76,6 +88,7 @@ class BalanceOut(BaseModel):
     association_id: int
     association_nom: str
     devise: str
+    nombre_membres: int = 0
     total_cotisations: Decimal
     total_dons: Decimal
     total_depenses: Decimal

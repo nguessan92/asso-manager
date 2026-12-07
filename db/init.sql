@@ -117,3 +117,16 @@ SELECT
         - COALESCE((SELECT SUM(montant) FROM depenses dep WHERE dep.association_id = a.id), 0)
     ) AS solde_actuel
 FROM associations a;
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id SERIAL PRIMARY KEY,
+    association_id INTEGER NOT NULL REFERENCES associations(id) ON DELETE CASCADE,
+    utilisateur_id INTEGER REFERENCES utilisateurs(id) ON DELETE SET NULL,
+    utilisateur_nom VARCHAR(150) NOT NULL,
+    utilisateur_role VARCHAR(50) NOT NULL,
+    action VARCHAR(80) NOT NULL,
+    entite VARCHAR(80) NOT NULL,
+    details TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_asso ON audit_logs(association_id, created_at DESC);

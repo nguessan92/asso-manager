@@ -70,3 +70,16 @@ class Depense(Base):
     justificatif_url = Column(Text)
     date_depense = Column(Date, server_default=func.current_date())
     enregistre_par = Column(Integer, ForeignKey("utilisateurs.id", ondelete="SET NULL"))
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id = Column(Integer, primary_key=True, index=True)
+    association_id = Column(Integer, ForeignKey("associations.id", ondelete="CASCADE"), nullable=False)
+    utilisateur_id = Column(Integer, ForeignKey("utilisateurs.id", ondelete="SET NULL"), nullable=True)
+    utilisateur_nom = Column(String(150), nullable=False)
+    utilisateur_role = Column(String(50), nullable=False)
+    action = Column(String(80), nullable=False)
+    entite = Column(String(80), nullable=False)
+    details = Column(Text, nullable=False)
+    created_at = Column(DateTime, server_default=func.now())
