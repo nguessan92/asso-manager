@@ -1,3 +1,4 @@
+from fastapi.staticfiles import StaticFiles
 from exports import router as exports_router
 import csv
 import io
@@ -7,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List
 import openpyxl
-from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
+from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy import text, func
@@ -658,6 +659,10 @@ def consulter_balance(
     return data
 
 app.include_router(exports_router)
+
+
+# --- MONTAGE DES FICHIERS STATIQUES (IMAGES, CSS, JS) ---
+app.mount("/static", StaticFiles(directory=str(Path(__file__).resolve().parent.parent / "frontend")), name="static")
 
 FRONTEND_FILE = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
 
