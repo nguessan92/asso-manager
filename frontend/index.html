@@ -1156,10 +1156,17 @@
     async function exportDocument(typeDoc, formatDoc, extraParams = {}) {
       const annee = extraParams.annee || document.getElementById("grille-annee").value || 2026;
       const ext = formatDoc === "excel" ? "xlsx" : "pdf";
-      let endpoint = `${API_URL}/exports/${typeDoc}/${annee}/${formatDoc}`;
-      let fallbackName = typeDoc === "grille"
-        ? `Grille_Cotisations_${annee}.${ext}`
-        : `Bilan_AG_${annee}.${ext}`;
+      let endpoint = '';
+      let fallbackName = '';
+      if (typeDoc === "bilan_cotisations") {
+          endpoint = `${API_URL}/exports/bilan-cotisations/${annee}/${formatDoc}`;
+          fallbackName = `Bilan_Cotisations_Nominatif_${annee}.${ext}`;
+      } else {
+          endpoint = `${API_URL}/exports/${typeDoc}/${annee}/${formatDoc}`;
+          fallbackName = typeDoc === "grille"
+            ? `Grille_Cotisations_${annee}.${ext}`
+            : `Bilan_AG_${annee}.${ext}`;
+      }
 
       if (typeDoc === "membres") {
         const statut = document.getElementById("membre-statut-filter")?.value || "";
@@ -1770,10 +1777,17 @@
     async function exportDocument(typeDoc, formatDoc, extraParams = {}) {
       const annee = extraParams.annee || document.getElementById("grille-annee").value || 2026;
       const ext = formatDoc === "excel" ? "xlsx" : "pdf";
-      let endpoint = `${API_URL}/exports/${typeDoc}/${annee}/${formatDoc}`;
-      let fallbackName = typeDoc === "grille"
-        ? `Grille_Cotisations_${annee}.${ext}`
-        : `Bilan_AG_${annee}.${ext}`;
+      let endpoint = '';
+      let fallbackName = '';
+      if (typeDoc === "bilan_cotisations") {
+          endpoint = `${API_URL}/exports/bilan-cotisations/${annee}/${formatDoc}`;
+          fallbackName = `Bilan_Cotisations_Nominatif_${annee}.${ext}`;
+      } else {
+          endpoint = `${API_URL}/exports/${typeDoc}/${annee}/${formatDoc}`;
+          fallbackName = typeDoc === "grille"
+            ? `Grille_Cotisations_${annee}.${ext}`
+            : `Bilan_AG_${annee}.${ext}`;
+      }
 
       if (typeDoc === "membres") {
         const statut = document.getElementById("membre-statut-filter")?.value || "";
@@ -1968,7 +1982,7 @@
       }
       window.closeBilanCotisationsModal();
       if (typeof exportDocument === 'function') {
-        exportDocument('bilan_synthetique', window.pendingBilanFormat, {
+        exportDocument('bilan_cotisations', window.pendingBilanFormat, {
           annee: annee,
           mois_debut: d,
           mois_fin: f,

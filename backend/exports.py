@@ -1114,3 +1114,223 @@ def exporter_bilan_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/bilan-cotisations/{annee}/excel")
+def exporter_bilan_cotisations_excel(
+    annee: int,
+    mois_debut: int = Query(default=1, ge=1, le=12),
+    mois_fin: int = Query(default=12, ge=1, le=12),
+    date_debut: Optional[date] = Query(default=None),
+    date_fin: Optional[date] = Query(default=None),
+    user: Utilisateur = Depends(require_bureau_export),
+    db: Session = Depends(get_db),
+):
+    asso = db.query(Association).filter(Association.id == user.association_id).first()
+    if not asso:
+        raise HTTPException(status_code=404, detail="Association introuvable")
+
+    membres = db.query(Membre).filter(Membre.association_id == user.association_id).order_by(Membre.nom.asc()).all()
+    
+    # Récupérer les cotisations de l'année pour la période
+    q_cotis = db.query(Cotisation).filter(
+        Cotisation.association_id == user.association_id,
+        Cotisation.annee == annee,
+        Cotisation.mois >= mois_debut,
+        Cotisation.mois <= mois_fin
+    )
+    if date_debut:
+        q_cotis = q_cotis.filter(Cotisation.date_paiement >= date_debut)
+    if date_fin:
+        q_cotis = q_cotis.filter(Cotisation.date_paiement <= date_fin)
+    
+    cotisations = q_cotis.all()
+    
+    # Indexation cotisations par (membre_id, mois)
+    cotis_dict = {}
+    for c in cotisations:
+        cotis_dict[(c.membre_id, c.mois)] = float(c.montant or 0)
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = f"Bilan Cotisations {annee}"
+
+    header_fill = PatternFill(start_color="065F46", end_color="065F46", fill_type="solid")
+    total_fill = PatternFill(start_color="D1FAE5", end_color="D1FAE5", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True, size=11)
+    bold_font = Font(bold=True, size=10)
+
+    ws.merge_cells("A1:N1")
+    ws["A1"] = f"{asso.nom} — Bilan Nominatif des Cotisations ({annee}) du mois {mois_debut} au mois {mois_fin}"
+    ws["A1"].font = Font(bold=True, size=13, color="065F46")
+
+    ws.merge_cells("A2:N2")
+    ws["A2"] = f"Généré le {datetime.now().strftime('%d/%m/%Y à %H:%M')}"
+    ws["A2"].font = Font(italic=True, size=9, color="475569")
+
+    ws.append([]) # Ligne 3 vide
+
+    # En-têtes : Matricule, Nom & Prénoms, Mois (de mois_debut à mois_fin), Total
+    headers = ["Matricule", "Nom & Prénoms"] + [MOIS_COURTS[m-1] for m in range(mois_debut, mois_fin + 1)] + ["Total"]
+    ws.append(headers)
+    
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=ws.max_row, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+
+    mois_range = list(range(mois_debut, mois_fin + 1))
+    totaux_mois = {m: 0.0 for m in mois_range}
+    grand_total = 0.0
+
+    for idx, mb in enumerate(membres, start=1):
+        row = [mb.matricule or f"M-{idx:03d}", f"{mb.nom} {mb.prenoms}"]
+        total_membre = 0.0
+        for m in mois_range:
+            mnt = cotis_dict.get((mb.id, m), 0.0)
+            total_membre += mnt
+            totaux_mois[m] += mnt
+            row.append(mnt)
+        row.append(total_membre)
+        grand_total += total_membre
+        ws.append(row)
+        
+        # Formatage des montants
+        for col_idx in range(3, len(row) + 1):
+            ws.cell(row=ws.max_row, column=col_idx).number_format = "#,##0"
+
+    # Ligne des totaux généraux
+    row_total = ["", "TOTAL GÉNÉRAL"] + [totaux_mois[m] for m in mois_range] + [grand_total]
+    ws.append(row_total)
+    
+    for col_idx in range(1, len(row_total) + 1):
+        cell = ws.cell(row=ws.max_row, column=col_idx)
+        cell.font = bold_font
+        cell.fill = total_fill
+        if col_idx >= 3:
+            cell.number_format = "#,##0"
+
+    ws.column_dimensions["A"].width = 15
+    ws.column_dimensions["B"].width = 30
+    for i in range(3, len(headers) + 1):
+        ws.column_dimensions[openpyxl.utils.get_column_letter(i)].width = 12
+
+    enregistrer_audit(db, user, "EXPORT_COMPTABLE", f"Export Excel du Bilan Nominatif des Cotisations {annee}")
+    db.commit()
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    filename = f"Bilan_Cotisations_Nominatif_{annee}.xlsx"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/bilan-cotisations/{annee}/pdf")
+def exporter_bilan_cotisations_pdf(
+    annee: int,
+    mois_debut: int = Query(default=1, ge=1, le=12),
+    mois_fin: int = Query(default=12, ge=1, le=12),
+    date_debut: Optional[date] = Query(default=None),
+    date_fin: Optional[date] = Query(default=None),
+    user: Utilisateur = Depends(require_bureau_export),
+    db: Session = Depends(get_db),
+):
+    asso = db.query(Association).filter(Association.id == user.association_id).first()
+    if not asso:
+        raise HTTPException(status_code=404, detail="Association introuvable")
+
+    membres = db.query(Membre).filter(Membre.association_id == user.association_id).order_by(Membre.nom.asc()).all()
+    
+    q_cotis = db.query(Cotisation).filter(
+        Cotisation.association_id == user.association_id,
+        Cotisation.annee == annee,
+        Cotisation.mois >= mois_debut,
+        Cotisation.mois <= mois_fin
+    )
+    if date_debut:
+        q_cotis = q_cotis.filter(Cotisation.date_paiement >= date_debut)
+    if date_fin:
+        q_cotis = q_cotis.filter(Cotisation.date_paiement <= date_fin)
+    
+    cotisations = q_cotis.all()
+    cotis_dict = {}
+    for c in cotisations:
+        cotis_dict[(c.membre_id, c.mois)] = float(c.montant or 0)
+
+    pdf = AssoPDF(
+        footer_left=f"{asso.nom} - Bilan Nominatif des Cotisations {annee}",
+        orientation="L", # Paysan (Landscape) car beaucoup de colonnes mois
+        unit="mm",
+        format="A4",
+    )
+    pdf.set_margins(10, 10, 10)
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.set_text_color(6, 95, 70)
+    pdf.cell(0, 8, _pdf_safe(f"{asso.nom} - Bilan Nominatif des Cotisations {annee} (Mois {mois_debut} à {mois_fin})"), ln=True)
+
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_text_color(80, 80, 80)
+    pdf.cell(0, 5, _pdf_safe(f"Devise : {asso.devise} | Édité le {datetime.now().strftime('%d/%m/%Y %H:%M')}"), ln=True)
+    pdf.ln(4)
+
+    # Tableau paysage A4 (largeur utile ~277 mm)
+    # Colonnes : Nom (65mm), puis mois dynamique, puis total (25mm)
+    nb_mois = mois_fin - mois_debut + 1
+    col_width_mois = min(15.0, 160.0 / max(nb_mois, 1))
+    
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.set_fill_color(6, 95, 70)
+    pdf.set_text_color(255, 255, 255)
+    
+    pdf.cell(65, 6, "Nom & Prénoms", 1, 0, "L", True)
+    for m in range(mois_debut, mois_fin + 1):
+        pdf.cell(col_width_mois, 6, _pdf_safe(MOIS_COURTS[m-1]), 1, 0, "C", True)
+    pdf.cell(25, 6, "TOTAL", 1, 1, "R", True)
+
+    pdf.set_font("Helvetica", "", 8)
+    pdf.set_text_color(50, 50, 50)
+    
+    mois_range = list(range(mois_debut, mois_fin + 1))
+    totaux_mois = {m: 0.0 for m in mois_range}
+    grand_total = 0.0
+
+    for mb in membres:
+        total_membre = 0.0
+        pdf.cell(65, 5, _pdf_safe(f"{mb.nom} {mb.prenoms}"), 1, 0, "L")
+        for m in mois_range:
+            mnt = cotis_dict.get((mb.id, m), 0.0)
+            total_membre += mnt
+            totaux_mois[m] += mnt
+            pdf.cell(col_width_mois, 5, f"{mnt:,.0f}".replace(",", " ") if mnt > 0 else "-", 1, 0, "R")
+        pdf.cell(25, 5, f"{total_membre:,.0f}".replace(",", " "), 1, 1, "R")
+        grand_total += total_membre
+
+    # Ligne totaux
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.cell(65, 6, "TOTAL GÉNÉRAL", 1, 0, "L")
+    for m in mois_range:
+        pdf.cell(col_width_mois, 6, f"{totaux_mois[m]:,.0f}".replace(",", " "), 1, 0, "R")
+    pdf.cell(25, 6, f"{grand_total:,.0f}".replace(",", " "), 1, 1, "R")
+
+    enregistrer_audit(db, user, "EXPORT_COMPTABLE", f"Export PDF du Bilan Nominatif des Cotisations {annee}")
+    db.commit()
+
+    buf = io.BytesIO()
+    pdf_bytes = pdf.output(dest='S')
+    if isinstance(pdf_bytes, str):
+        pdf_bytes = pdf_bytes.encode('latin1')
+    buf.write(pdf_bytes)
+    buf.seek(0)
+    filename = f"Bilan_Cotisations_Nominatif_{annee}.pdf"
+    return StreamingResponse(
+        buf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
