@@ -746,3 +746,21 @@ def modifier_depense(
     db.commit()
     enregistrer_audit(db, user, "MODIFICATION_DEPENSE", f"Mise à jour de la dépense {data.libelle}")
     return {"message": "Dépense mise à jour avec succès"}
+@app.patch("/super-admin/utilisateurs/{user_id}/toggle-actif")
+def toggle_utilisateur_actif(
+    user_id: int,
+    user: Utilisateur = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if user.role != "SUPER_ADMIN":
+        raise HTTPException(status_code=403, detail="Accès réservé au Super Admin")
+    
+    cible = db.query(Utilisateur).filter(Utilisateur.id == user_id).first()
+    if not cible:
+        raise HTTPException(status_code=404, detail="Compte utilisateur introuvable")
+    
+    cible.actif = not cible.actif
+    db.commit()
+    
+    etat = "activé" if cible.actif else "désactivé"
+    return {"ok": True, "actif": cible.actif, "message": f"Compte de {cible.nom_complet} {etat} avec succès."}

@@ -6,7 +6,20 @@
   <title>AssoManager — Gestion d'Associations & Cotisations</title>
   <script src="https://cdn.tailwindcss.com">
     document.addEventListener('click', () => { ['menu-bilan-cotisations', 'menu-export-membres'].forEach(id => { const m = document.getElementById(id); if (m) m.classList.add('hidden'); }); });
-  </script>
+  
+    async function toggleUserActif(userId, assoId) {
+      try {
+        const res = await apiFetch(`/super-admin/utilisateurs/${userId}/toggle-actif`, {
+          method: "PATCH"
+        });
+        showAlert(res.message);
+        openAssoDetails(assoId); // Recharge les détails de l'asso
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+</script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
@@ -1345,8 +1358,10 @@
             <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
               <button onclick="openAssoDetails(${a.id})" class="bg-slate-700 hover:bg-slate-800 text-white px-2.5 py-1 rounded text-xs">Infos</button>
               ${a.admin_id ? `<button onclick="openAdminResetFromList(${idx})" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded text-xs">MDP</button>` : ""}
-              <button onclick="setAssoStatut(${a.id}, 'ACTIF')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs">Activer</button>
-              <button onclick="setAssoStatut(${a.id}, 'SUSPENDU')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded text-xs">Suspendre</button>
+              <label class="relative inline-flex items-center cursor-pointer" title="Activer / Suspendre">
+                <input type="checkbox" ${a.statut === 'ACTIF' ? 'checked' : ''} onchange="setAssoStatut(${a.id}, this.checked ? 'ACTIF' : 'SUSPENDU')" class="sr-only peer">
+                <div class="w-8 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
+              </label>
             </td>
           </tr>
         `).join("");
@@ -1434,6 +1449,7 @@
                     <th class="px-3 py-2">Email</th>
                     <th class="px-3 py-2">Téléphone</th>
                     <th class="px-3 py-2">Rôle</th>
+                    <th class="px-3 py-2">Statut / Accès</th>
                     <th class="px-3 py-2 text-right">Action</th>
                   </tr>
                 </thead>
@@ -1444,6 +1460,13 @@
                       <td class="px-3 py-2">${escapeHtml(u.email)}</td>
                       <td class="px-3 py-2">${escapeHtml(u.telephone || "-")}</td>
                       <td class="px-3 py-2">${escapeHtml(u.role)}</td>
+                      <td class="px-3 py-2">
+                        <label class="relative inline-flex items-center cursor-pointer">
+                          <input type="checkbox" ${u.actif ? 'checked' : ''} onchange="toggleUserActif(${u.id}, ${a.id})" class="sr-only peer">
+                          <div class="w-8 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
+                          <span class="ml-2 text-xs font-medium text-slate-700">${u.actif ? 'Actif' : 'Inactif'}</span>
+                        </label>
+                      </td>
                       <td class="px-3 py-2 text-right">
                         <button onclick="openAdminResetFromDetail(${uIdx})"
                           class="bg-amber-600 hover:bg-amber-700 text-white px-2 py-0.5 rounded text-xs">
@@ -1798,7 +1821,20 @@
     initApp();
   
     document.addEventListener('click', () => { ['menu-bilan-cotisations', 'menu-export-membres'].forEach(id => { const m = document.getElementById(id); if (m) m.classList.add('hidden'); }); });
-  </script>
+  
+    async function toggleUserActif(userId, assoId) {
+      try {
+        const res = await apiFetch(`/super-admin/utilisateurs/${userId}/toggle-actif`, {
+          method: "PATCH"
+        });
+        showAlert(res.message);
+        openAssoDetails(assoId); // Recharge les détails de l'asso
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+</script>
 
   <div id="modal-bilan-cotisations" style="display:none; z-index:9999;" class="fixed inset-0 bg-slate-900/50 items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
@@ -1941,7 +1977,20 @@
         });
       }
     };
-  </script>
+  
+    async function toggleUserActif(userId, assoId) {
+      try {
+        const res = await apiFetch(`/super-admin/utilisateurs/${userId}/toggle-actif`, {
+          method: "PATCH"
+        });
+        showAlert(res.message);
+        openAssoDetails(assoId); // Recharge les détails de l'asso
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+</script>
 
 
 <div id="modal-edition" style="display:none; z-index:9999;" class="fixed inset-0 bg-slate-900/50 items-center justify-center p-4">
@@ -2086,4 +2135,17 @@
         showAlert(err.message, true);
       }
     }
+
+    async function toggleUserActif(userId, assoId) {
+      try {
+        const res = await apiFetch(`/super-admin/utilisateurs/${userId}/toggle-actif`, {
+          method: "PATCH"
+        });
+        showAlert(res.message);
+        openAssoDetails(assoId); // Recharge les détails de l'asso
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
 </script>
