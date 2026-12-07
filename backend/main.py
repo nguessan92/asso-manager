@@ -3,13 +3,13 @@ import io
 import re
 import unicodedata
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import List
 import openpyxl
-from pathlib import Path
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File
-from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from fastapi.responses import FileResponse
+from sqlalchemy import text, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from database import get_db, SessionLocal, engine
 from models import Association, Utilisateur, Membre, Cotisation, Don, Depense
 from schemas import (
     AssociationInscription, LoginRequest, TokenResponse,
+    ChangePasswordRequest, ForgotPasswordRequest, AdminResetPasswordRequest,
     MembreCreate, MembreOut, CotisationCreate, DonCreate, DepenseCreate, BalanceOut
 )
 from auth import hash_password, verify_password, create_access_token, get_current_user, require_active_association
@@ -26,7 +27,9 @@ async def lifespan(app: FastAPI):
     init_sql = Path(__file__).resolve().parent.parent / "db" / "init.sql"
     if init_sql.exists():
         with engine.begin() as conn:
-            conn.exec_driver_sql(init_sql.read_text(encoding="utf-8"))
+            existe = conn.execute(text("SELECT to_regclass('public.associations')")).scalar()
+            if not existe:
+                conn.exec_driver_sql(init_sql.read_text(encoding="utf-8"))
     db = SessionLocal()
     try:
         admin_existe = db.query(Utilisateur).filter(Utilisateur.role == "SUPER_ADMIN").first()
@@ -54,7 +57,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# --- OUTILS DE GÉNÉRATION DE MATRICULE ---
+# --- OUTILS ---
 
 def obtenir_prefixe_association(asso: Association) -> str:
     base = (asso.sigle or "").strip()
@@ -82,7 +85,10 @@ def obtenir_dernier_numero_matricule(db: Session, association_id: int, prefixe: 
                 max_num = max(max_num, int(suffixe))
     return max_num
 
-# --- 1. AUTHENTIFICATION & INSCRIPTION SAAS ---
+def normaliser_telephone(tel: str) -> str:
+    return re.sub(r"[\s\-\.\(\)]", "", (tel or "").strip())
+
+# --- 1. AUTHENTIFICATION, INSCRIPTION & MOTS DE PASSE ---
 
 @app.post("/auth/inscription-association", status_code=201)
 def inscrire_association(data: AssociationInscription, db: Session = Depends(get_db)):
@@ -125,6 +131,32 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
         association_id=user.association_id
     )
 
+@app.post("/auth/changer-mot-de-passe")
+def changer_mot_de_passe(
+    data: ChangePasswordRequest,
+    user: Utilisateur = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if not verify_password(data.ancien_mot_de_passe, user.mot_de_passe_hash):
+        raise HTTPException(status_code=400, detail="L'ancien mot de passe est incorrect")
+    user.mot_de_passe_hash = hash_password(data.nouveau_mot_de_passe)
+    db.commit()
+    return {"message": "Votre mot de passe a été modifié avec succès"}
+
+@app.post("/auth/reinitialiser-mot-de-passe")
+def reinitialiser_mot_de_passe(data: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    user = db.query(Utilisateur).filter(Utilisateur.email == data.email).first()
+    if not user or not user.telephone:
+        raise HTTPException(
+            status_code=400,
+            detail="Aucun numéro de téléphone associé à ce compte. Contactez l'administrateur de la plateforme."
+        )
+    if normaliser_telephone(user.telephone) != normaliser_telephone(data.telephone):
+        raise HTTPException(status_code=400, detail="Email ou numéro de téléphone incorrect")
+    user.mot_de_passe_hash = hash_password(data.nouveau_mot_de_passe)
+    db.commit()
+    return {"message": "Mot de passe réinitialisé avec succès. Vous pouvez vous connecter."}
+
 # --- 2. SUPER ADMIN (GESTION DES COMPTES CLIENTS) ---
 
 @app.get("/super-admin/associations")
@@ -134,7 +166,101 @@ def lister_associations(
 ):
     if user.role != "SUPER_ADMIN":
         raise HTTPException(status_code=403, detail="Accès réservé au Super Admin")
-    return db.query(Association).order_by(Association.created_at.desc()).all()
+    assos = db.query(Association).order_by(Association.created_at.desc()).all()
+    resultat = []
+    for a in assos:
+        nb_membres = db.query(func.count(Membre.id)).filter(Membre.association_id == a.id).scalar() or 0
+        admin_user = (
+            db.query(Utilisateur)
+            .filter(Utilisateur.association_id == a.id)
+            .order_by(Utilisateur.id.asc())
+            .first()
+        )
+        resultat.append({
+            "id": a.id,
+            "nom": a.nom,
+            "sigle": a.sigle,
+            "devise": a.devise,
+            "cotisation_mensuelle_defaut": float(a.cotisation_mensuelle_defaut),
+            "statut": a.statut,
+            "created_at": a.created_at,
+            "nombre_membres": nb_membres,
+            "admin_id": admin_user.id if admin_user else None,
+            "admin_nom": admin_user.nom_complet if admin_user else "-",
+            "admin_email": admin_user.email if admin_user else "-",
+            "admin_telephone": admin_user.telephone if admin_user else "-",
+        })
+    return resultat
+
+@app.get("/super-admin/associations/{association_id}/details")
+def details_association(
+    association_id: int,
+    user: Utilisateur = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if user.role != "SUPER_ADMIN":
+        raise HTTPException(status_code=403, detail="Accès réservé au Super Admin")
+    asso = db.query(Association).filter(Association.id == association_id).first()
+    if not asso:
+        raise HTTPException(status_code=404, detail="Association introuvable")
+
+    nb_membres = db.query(func.count(Membre.id)).filter(Membre.association_id == asso.id).scalar() or 0
+    utilisateurs = (
+        db.query(Utilisateur)
+        .filter(Utilisateur.association_id == asso.id)
+        .order_by(Utilisateur.id.asc())
+        .all()
+    )
+    balance = db.execute(
+        text("SELECT * FROM vue_balances_associations WHERE association_id = :asso_id"),
+        {"asso_id": asso.id}
+    ).mappings().first()
+
+    return {
+        "association": {
+            "id": asso.id,
+            "nom": asso.nom,
+            "sigle": asso.sigle,
+            "devise": asso.devise,
+            "cotisation_mensuelle_defaut": float(asso.cotisation_mensuelle_defaut),
+            "statut": asso.statut,
+            "created_at": asso.created_at,
+            "nombre_membres": nb_membres,
+        },
+        "utilisateurs": [
+            {
+                "id": u.id,
+                "nom_complet": u.nom_complet,
+                "email": u.email,
+                "telephone": u.telephone,
+                "role": u.role,
+                "actif": u.actif,
+            }
+            for u in utilisateurs
+        ],
+        "finances": {
+            "total_cotisations": float(balance["total_cotisations"]) if balance else 0.0,
+            "total_dons": float(balance["total_dons"]) if balance else 0.0,
+            "total_depenses": float(balance["total_depenses"]) if balance else 0.0,
+            "solde_actuel": float(balance["solde_actuel"]) if balance else 0.0,
+        }
+    }
+
+@app.post("/super-admin/utilisateurs/{user_id}/reset-password")
+def admin_reset_password(
+    user_id: int,
+    data: AdminResetPasswordRequest,
+    user: Utilisateur = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    if user.role != "SUPER_ADMIN":
+        raise HTTPException(status_code=403, detail="Accès réservé au Super Admin")
+    cible = db.query(Utilisateur).filter(Utilisateur.id == user_id).first()
+    if not cible:
+        raise HTTPException(status_code=404, detail="Compte utilisateur introuvable")
+    cible.mot_de_passe_hash = hash_password(data.nouveau_mot_de_passe)
+    db.commit()
+    return {"message": f"Mot de passe réinitialisé avec succès pour {cible.nom_complet}"}
 
 @app.patch("/super-admin/associations/{association_id}/statut")
 def changer_statut_association(
@@ -190,7 +316,6 @@ async def importer_membres(
     user: Utilisateur = Depends(require_active_association),
     db: Session = Depends(get_db)
 ):
-    """Importe une liste de membres (.xlsx ou .csv) et génère automatiquement les matricules manquants"""
     contenu = await file.read()
     nom_fichier = (file.filename or "").lower()
     lignes = []
@@ -421,7 +546,6 @@ def consulter_balance(
     if not row:
         raise HTTPException(status_code=404, detail="Balance introuvable")
     return row
-
 
 FRONTEND_FILE = Path(__file__).resolve().parent.parent / "frontend" / "index.html"
 

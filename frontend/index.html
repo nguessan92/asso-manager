@@ -10,14 +10,17 @@
 
   <!-- BARRE DE NAVIGATION -->
   <nav class="bg-emerald-800 text-white shadow">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-2">
       <div class="flex items-center gap-2">
         <span class="font-bold text-xl tracking-tight">AssoManager</span>
         <span id="nav-badge" class="hidden text-xs bg-emerald-700 px-2 py-0.5 rounded"></span>
       </div>
-      <div id="nav-actions" class="hidden flex items-center gap-4">
-        <span id="nav-user-role" class="text-sm text-emerald-100"></span>
-        <button onclick="logout()" class="bg-emerald-900 hover:bg-emerald-950 px-3 py-1.5 rounded text-sm font-medium">
+      <div id="nav-actions" class="hidden flex items-center gap-2 sm:gap-3">
+        <span id="nav-user-role" class="hidden sm:inline text-xs bg-emerald-950/50 px-2.5 py-1 rounded text-emerald-100"></span>
+        <button onclick="openModal('modal-change-password')" class="bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 rounded text-xs sm:text-sm font-medium">
+          Mon mot de passe
+        </button>
+        <button onclick="logout()" class="bg-emerald-950 hover:bg-black px-3 py-1.5 rounded text-xs sm:text-sm font-medium">
           Déconnexion
         </button>
       </div>
@@ -29,7 +32,7 @@
     <div id="alert-content" class="p-3 rounded-lg text-sm font-medium"></div>
   </div>
 
-  <!-- 1. ÉCRAN CONNEXION / INSCRIPTION ASSOCIATION -->
+  <!-- 1. ÉCRAN CONNEXION / INSCRIPTION / MOT DE PASSE OUBLIÉ -->
   <main id="view-auth" class="max-w-md mx-auto mt-10 px-4">
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
       <div class="grid grid-cols-2 border-b border-slate-200 text-center font-medium text-sm">
@@ -49,12 +52,46 @@
             class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" />
         </div>
         <div>
-          <label class="block text-sm font-medium mb-1">Mot de passe</label>
+          <div class="flex justify-between items-center mb-1">
+            <label class="block text-sm font-medium">Mot de passe</label>
+            <button type="button" onclick="switchAuthTab('forgot')" class="text-xs text-emerald-700 hover:underline">
+              Mot de passe oublié ?
+            </button>
+          </div>
           <input type="password" id="login-password" required placeholder="••••••••"
             class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" />
         </div>
         <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-2.5 rounded-lg text-sm">
           Se connecter
+        </button>
+      </form>
+
+      <!-- Formulaire Mot de Passe Oublié -->
+      <form id="form-forgot" onsubmit="handleForgotPassword(event)" class="hidden p-6 space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Réinitialiser mon mot de passe</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Saisissez l'email et le numéro de téléphone enregistrés sur votre compte.</p>
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Adresse email *</label>
+          <input type="email" id="forgot-email" required placeholder="bureau@asso.org"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Téléphone enregistré *</label>
+          <input type="text" id="forgot-tel" required placeholder="+225..."
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Nouveau mot de passe (8 caractères min.) *</label>
+          <input type="password" id="forgot-new-pass" required minlength="8" placeholder="••••••••"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-medium py-2.5 rounded-lg text-sm">
+          Valider le nouveau mot de passe
+        </button>
+        <button type="button" onclick="switchAuthTab('login')" class="w-full text-center text-xs text-slate-500 hover:text-slate-800">
+          ← Retour à la connexion
         </button>
       </form>
 
@@ -100,8 +137,8 @@
               class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-medium mb-1">Téléphone</label>
-            <input type="text" id="reg-admin-tel" placeholder="+225..."
+            <label class="block text-xs font-medium mb-1">Téléphone *</label>
+            <input type="text" id="reg-admin-tel" required placeholder="+225..."
               class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
           </div>
         </div>
@@ -117,22 +154,31 @@
     </div>
   </main>
 
-  <!-- 2. ÉCRAN SUPER ADMIN (VALIDATION DES ASSOCIATIONS CLIENTES) -->
-  <section id="view-super-admin" class="hidden max-w-7xl mx-auto px-4 py-8">
-    <div class="flex justify-between items-center mb-6">
-      <h1 class="text-2xl font-bold text-slate-800">Administration Plateforme — Associations</h1>
-      <button onclick="loadAssociations()" class="bg-slate-200 hover:bg-slate-300 px-3 py-1.5 rounded text-sm">
-        Actualiser
-      </button>
+  <!-- 2. ÉCRAN SUPER ADMIN (GESTION DES ASSOCIATIONS CLIENTES) -->
+  <section id="view-super-admin" class="hidden max-w-7xl mx-auto px-4 py-8 space-y-5">
+    <div class="flex flex-wrap justify-between items-center gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-800">Administration Plateforme — Comptes Clients</h1>
+        <p class="text-sm text-slate-500">Supervision des associations, effectifs, informations responsables et réinitialisation d'accès.</p>
+      </div>
+      <div class="flex gap-2">
+        <input type="text" id="sa-search" onkeyup="renderAssociationsTable()" placeholder="Filtrer association, nom ou email..."
+          class="border border-slate-300 bg-white rounded-lg px-3 py-1.5 text-sm w-64" />
+        <button onclick="loadAssociations()" class="bg-slate-200 hover:bg-slate-300 px-3 py-1.5 rounded-lg text-sm font-medium">
+          Actualiser
+        </button>
+      </div>
     </div>
+
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
       <table class="w-full text-sm text-left">
         <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
           <tr>
             <th class="px-4 py-3">ID</th>
             <th class="px-4 py-3">Association</th>
-            <th class="px-4 py-3">Sigle</th>
-            <th class="px-4 py-3">Cotisation défaut</th>
+            <th class="px-4 py-3">Responsable & Contact</th>
+            <th class="px-4 py-3 text-center">Membres</th>
+            <th class="px-4 py-3">Cotisation</th>
             <th class="px-4 py-3">Statut</th>
             <th class="px-4 py-3 text-right">Actions</th>
           </tr>
@@ -144,7 +190,6 @@
 
   <!-- 3. ÉCRAN ESPACE ASSOCIATION (BUREAU / TRÉSORIER) -->
   <section id="view-asso" class="hidden max-w-7xl mx-auto px-4 py-6 space-y-6">
-    <!-- En-tête & Cartes de Balance -->
     <div>
       <h1 id="asso-title" class="text-2xl font-bold text-slate-800 mb-4">Tableau de bord</h1>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -167,7 +212,6 @@
       </div>
     </div>
 
-    <!-- Onglets Métiers -->
     <div class="border-b border-slate-200 flex gap-2 overflow-x-auto">
       <button onclick="switchAssoTab('grille')" id="atab-grille" class="asso-tab px-4 py-2.5 text-sm font-medium border-b-2 border-emerald-700 text-emerald-800">
         Suivi Cotisations (Grille)
@@ -200,7 +244,6 @@
         </button>
       </div>
 
-      <!-- Formulaire Encaissement Cotisation -->
       <form id="box-new-cotisation" onsubmit="handleCreateCotisation(event)" class="hidden bg-emerald-50 border border-emerald-200 p-4 rounded-xl grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
         <div class="sm:col-span-2">
           <label class="block text-xs font-medium mb-1">Membre *</label>
@@ -243,7 +286,6 @@
         </div>
       </form>
 
-      <!-- Tableau Matriciel Jan-Déc -->
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
         <table class="w-full text-xs text-left">
           <thead class="bg-slate-100 text-slate-600 uppercase">
@@ -285,11 +327,10 @@
         </div>
       </div>
 
-      <!-- Import Excel -->
       <form id="box-import-excel" onsubmit="handleImportExcel(event)" class="hidden bg-slate-100 border border-slate-300 p-4 rounded-xl flex flex-wrap gap-4 items-center justify-between">
         <div>
           <p class="text-sm font-semibold">Importation massive (.xlsx ou .csv)</p>
-          <p class="text-xs text-slate-600">Colonnes attendues : <code>matricule</code>, <code>nom</code>, <code>prenoms</code>, <code>telephone</code>, <code>email</code></p>
+          <p class="text-xs text-slate-600">Colonnes : <code>nom</code>, <code>prenoms</code>, <code>telephone</code>, <code>email</code> (<code>matricule</code> généré auto si vide)</p>
         </div>
         <div class="flex gap-2 items-center">
           <input type="file" id="import-file" accept=".xlsx,.csv" required class="text-sm" />
@@ -297,7 +338,6 @@
         </div>
       </form>
 
-      <!-- Ajout Membre Unitaire -->
       <form id="box-new-membre" onsubmit="handleCreateMembre(event)" class="hidden bg-emerald-50 border border-emerald-200 p-4 rounded-xl grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
         <div>
           <label class="block text-xs font-medium mb-1">Matricule (optionnel)</label>
@@ -407,9 +447,83 @@
     </div>
   </section>
 
+  <!-- MODALE 1 : CHANGER SON PROPRE MOT DE PASSE (CONNECTÉ) -->
+  <div id="modal-change-password" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="font-bold text-lg text-slate-800">Modifier mon mot de passe</h3>
+        <button onclick="closeModal('modal-change-password')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleChangePassword(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium mb-1">Ancien mot de passe *</label>
+          <input type="password" id="cp-old" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">Nouveau mot de passe (8 caractères min.) *</label>
+          <input type="password" id="cp-new" required minlength="8" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-change-password')" class="px-4 py-2 rounded-lg text-sm bg-slate-100 hover:bg-slate-200">
+            Annuler
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-sm bg-emerald-700 hover:bg-emerald-800 text-white font-medium">
+            Enregistrer
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODALE 2 : SUPER ADMIN - RÉINITIALISER MOT DE PASSE D'UN CLIENT -->
+  <div id="modal-admin-reset" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="font-bold text-lg text-slate-800">Réinitialiser le mot de passe client</h3>
+        <button onclick="closeModal('modal-admin-reset')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <p id="reset-target-label" class="text-sm text-slate-600"></p>
+      <form onsubmit="handleAdminResetPassword(event)" class="space-y-3">
+        <input type="hidden" id="reset-target-user-id" />
+        <div>
+          <label class="block text-xs font-medium mb-1">Nouveau mot de passe temporaire (8 caractères min.) *</label>
+          <input type="text" id="reset-target-new-pass" required minlength="8" placeholder="Ex: Asso2026!"
+            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-admin-reset')" class="px-4 py-2 rounded-lg text-sm bg-slate-100 hover:bg-slate-200">
+            Annuler
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-sm bg-amber-600 hover:bg-amber-700 text-white font-medium">
+            Réinitialiser
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODALE 3 : SUPER ADMIN - FICHE INFOS DÉTAILLÉES D'UNE ASSOCIATION -->
+  <div id="modal-asso-details" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-2xl w-full p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 id="detail-asso-title" class="font-bold text-lg text-slate-800">Détails du compte client</h3>
+        <button onclick="closeModal('modal-asso-details')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <div id="detail-asso-body" class="space-y-4 text-sm"></div>
+      <div class="flex justify-end pt-2 border-t">
+        <button onclick="closeModal('modal-asso-details')" class="px-4 py-2 rounded-lg text-sm bg-slate-800 text-white">
+          Fermer
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const API_URL = "";
     let currentDevise = "XOF";
+    let cachedAssociations = [];
+    let currentDetailUsers = [];
+    let currentDetailAssoName = "";
 
     function showAlert(message, isError = false) {
       const box = document.getElementById("alert-box");
@@ -429,8 +543,16 @@
       }[m]));
     }
 
-    function formatMoney(val) {
-      return Number(val || 0).toLocaleString("fr-FR") + " " + currentDevise;
+    function formatMoney(val, dev = currentDevise) {
+      return Number(val || 0).toLocaleString("fr-FR") + " " + dev;
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
     }
 
     async function apiFetch(endpoint, options = {}) {
@@ -444,19 +566,23 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         if (res.status === 401) logout();
-        const msg = Array.isArray(data.detail) ? data.detail.map(e => e.msg).join(" | ") : (data.detail || "Erreur serveur"); throw new Error(msg);
+        const msg = Array.isArray(data.detail)
+          ? data.detail.map(e => e.msg).join(" | ")
+          : (data.detail || "Erreur serveur");
+        throw new Error(msg);
       }
       return data;
     }
 
     function switchAuthTab(tab) {
-      const isLogin = tab === "login";
-      document.getElementById("form-login").classList.toggle("hidden", !isLogin);
-      document.getElementById("form-register").classList.toggle("hidden", isLogin);
-      document.getElementById("tab-login").className = isLogin
+      document.getElementById("form-login").classList.toggle("hidden", tab !== "login");
+      document.getElementById("form-register").classList.toggle("hidden", tab !== "register");
+      document.getElementById("form-forgot").classList.toggle("hidden", tab !== "forgot");
+
+      document.getElementById("tab-login").className = (tab === "login" || tab === "forgot")
         ? "py-3 bg-emerald-50 text-emerald-800 border-b-2 border-emerald-700"
         : "py-3 text-slate-500 hover:text-slate-700";
-      document.getElementById("tab-register").className = !isLogin
+      document.getElementById("tab-register").className = tab === "register"
         ? "py-3 bg-emerald-50 text-emerald-800 border-b-2 border-emerald-700"
         : "py-3 text-slate-500 hover:text-slate-700";
     }
@@ -483,6 +609,43 @@
       }
     }
 
+    async function handleForgotPassword(e) {
+      e.preventDefault();
+      try {
+        const res = await apiFetch("/auth/reinitialiser-mot-de-passe", {
+          method: "POST",
+          body: JSON.stringify({
+            email: document.getElementById("forgot-email").value,
+            telephone: document.getElementById("forgot-tel").value,
+            nouveau_mot_de_passe: document.getElementById("forgot-new-pass").value
+          })
+        });
+        e.target.reset();
+        showAlert(res.message);
+        switchAuthTab("login");
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function handleChangePassword(e) {
+      e.preventDefault();
+      try {
+        const res = await apiFetch("/auth/changer-mot-de-passe", {
+          method: "POST",
+          body: JSON.stringify({
+            ancien_mot_de_passe: document.getElementById("cp-old").value,
+            nouveau_mot_de_passe: document.getElementById("cp-new").value
+          })
+        });
+        e.target.reset();
+        closeModal("modal-change-password");
+        showAlert(res.message);
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
     async function handleRegister(e) {
       e.preventDefault();
       try {
@@ -499,6 +662,7 @@
             admin_mot_de_passe: document.getElementById("reg-admin-pass").value
           })
         });
+        e.target.reset();
         showAlert(res.message);
         switchAuthTab("login");
       } catch (err) {
@@ -540,26 +704,165 @@
     // --- SUPER ADMIN ---
     async function loadAssociations() {
       try {
-        const list = await apiFetch("/super-admin/associations");
-        const tbody = document.getElementById("tbody-associations");
-        tbody.innerHTML = list.map(a => `
+        cachedAssociations = await apiFetch("/super-admin/associations");
+        renderAssociationsTable();
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    function renderAssociationsTable() {
+      const q = (document.getElementById("sa-search").value || "").toLowerCase();
+      const tbody = document.getElementById("tbody-associations");
+
+      tbody.innerHTML = cachedAssociations
+        .map((a, idx) => ({ a, idx }))
+        .filter(({ a }) =>
+          (a.nom || "").toLowerCase().includes(q) ||
+          (a.sigle || "").toLowerCase().includes(q) ||
+          (a.admin_email || "").toLowerCase().includes(q) ||
+          (a.admin_nom || "").toLowerCase().includes(q) ||
+          (a.admin_telephone || "").toLowerCase().includes(q)
+        )
+        .map(({ a, idx }) => `
           <tr>
-            <td class="px-4 py-3 font-mono">${a.id}</td>
-            <td class="px-4 py-3 font-medium">${escapeHtml(a.nom)}</td>
-            <td class="px-4 py-3">${escapeHtml(a.sigle || "-")}</td>
-            <td class="px-4 py-3">${Number(a.cotisation_mensuelle_defaut).toLocaleString("fr-FR")} ${escapeHtml(a.devise)}</td>
+            <td class="px-4 py-3 font-mono text-xs">${a.id}</td>
+            <td class="px-4 py-3">
+              <div class="font-semibold text-slate-800">${escapeHtml(a.nom)}</div>
+              <div class="text-xs text-slate-500">Sigle : ${escapeHtml(a.sigle || "-")}</div>
+            </td>
+            <td class="px-4 py-3">
+              <div class="font-medium text-slate-800">${escapeHtml(a.admin_nom)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(a.admin_email)} • ${escapeHtml(a.admin_telephone || "Sans tél.")}</div>
+            </td>
+            <td class="px-4 py-3 text-center">
+              <span class="inline-block bg-slate-100 text-slate-800 font-bold px-2.5 py-1 rounded-full text-xs">
+                ${a.nombre_membres}
+              </span>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap">${Number(a.cotisation_mensuelle_defaut).toLocaleString("fr-FR")} ${escapeHtml(a.devise)}</td>
             <td class="px-4 py-3">
               <span class="px-2 py-0.5 rounded text-xs font-semibold ${
                 a.statut === 'ACTIF' ? 'bg-emerald-100 text-emerald-800' :
                 a.statut === 'SUSPENDU' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
               }">${escapeHtml(a.statut)}</span>
             </td>
-            <td class="px-4 py-3 text-right space-x-2">
+            <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+              <button onclick="openAssoDetails(${a.id})" class="bg-slate-700 hover:bg-slate-800 text-white px-2.5 py-1 rounded text-xs">Infos</button>
+              ${a.admin_id ? `<button onclick="openAdminResetFromList(${idx})" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded text-xs">MDP</button>` : ""}
               <button onclick="setAssoStatut(${a.id}, 'ACTIF')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-xs">Activer</button>
               <button onclick="setAssoStatut(${a.id}, 'SUSPENDU')" class="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded text-xs">Suspendre</button>
             </td>
           </tr>
         `).join("");
+    }
+
+    function openAdminResetFromList(idx) {
+      const a = cachedAssociations[idx];
+      if (!a || !a.admin_id) return;
+      openAdminResetModal(a.admin_id, a.nom, a.admin_email);
+    }
+
+    function openAdminResetFromDetail(userIdx) {
+      const u = currentDetailUsers[userIdx];
+      if (!u) return;
+      closeModal("modal-asso-details");
+      openAdminResetModal(u.id, currentDetailAssoName, u.email);
+    }
+
+    function openAdminResetModal(userId, assoNom, adminEmail) {
+      document.getElementById("reset-target-user-id").value = userId;
+      document.getElementById("reset-target-new-pass").value = "";
+      document.getElementById("reset-target-label").textContent = `Association : ${assoNom} (${adminEmail})`;
+      openModal("modal-admin-reset");
+    }
+
+    async function handleAdminResetPassword(e) {
+      e.preventDefault();
+      const userId = document.getElementById("reset-target-user-id").value;
+      const newPass = document.getElementById("reset-target-new-pass").value;
+      try {
+        const res = await apiFetch(`/super-admin/utilisateurs/${userId}/reset-password`, {
+          method: "POST",
+          body: JSON.stringify({ nouveau_mot_de_passe: newPass })
+        });
+        closeModal("modal-admin-reset");
+        showAlert(res.message);
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
+
+    async function openAssoDetails(assoId) {
+      try {
+        const data = await apiFetch(`/super-admin/associations/${assoId}/details`);
+        const a = data.association;
+        const f = data.finances;
+        const dev = a.devise || "XOF";
+        currentDetailUsers = data.utilisateurs || [];
+        currentDetailAssoName = a.nom;
+
+        document.getElementById("detail-asso-title").textContent = `${a.nom} (${a.sigle || "Sans sigle"})`;
+        document.getElementById("detail-asso-body").innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-slate-50 p-3 rounded-lg border">
+              <div class="text-xs text-slate-500">Membres inscrits</div>
+              <div class="text-lg font-bold text-slate-800">${a.nombre_membres}</div>
+            </div>
+            <div class="bg-emerald-50 p-3 rounded-lg border border-emerald-200">
+              <div class="text-xs text-emerald-700">Solde caisse</div>
+              <div class="text-lg font-bold text-emerald-800">${formatMoney(f.solde_actuel, dev)}</div>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-lg border">
+              <div class="text-xs text-slate-500">Cotisations + Dons</div>
+              <div class="text-sm font-bold text-slate-800">${formatMoney(f.total_cotisations + f.total_dons, dev)}</div>
+            </div>
+            <div class="bg-slate-50 p-3 rounded-lg border">
+              <div class="text-xs text-slate-500">Dépenses</div>
+              <div class="text-sm font-bold text-rose-600">${formatMoney(f.total_depenses, dev)}</div>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-lg border space-y-1">
+            <div><span class="font-semibold">Statut du compte :</span> ${escapeHtml(a.statut)}</div>
+            <div><span class="font-semibold">Cotisation mensuelle par défaut :</span> ${formatMoney(a.cotisation_mensuelle_defaut, dev)}</div>
+            <div><span class="font-semibold">Date d'inscription :</span> ${new Date(a.created_at).toLocaleDateString("fr-FR")}</div>
+          </div>
+
+          <div>
+            <h4 class="font-semibold text-slate-700 mb-2">Comptes administrateurs / gestionnaires rattachés</h4>
+            <div class="border rounded-lg overflow-hidden">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 text-slate-600">
+                  <tr>
+                    <th class="px-3 py-2">Nom complet</th>
+                    <th class="px-3 py-2">Email</th>
+                    <th class="px-3 py-2">Téléphone</th>
+                    <th class="px-3 py-2">Rôle</th>
+                    <th class="px-3 py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y">
+                  ${currentDetailUsers.map((u, uIdx) => `
+                    <tr>
+                      <td class="px-3 py-2 font-medium">${escapeHtml(u.nom_complet)}</td>
+                      <td class="px-3 py-2">${escapeHtml(u.email)}</td>
+                      <td class="px-3 py-2">${escapeHtml(u.telephone || "-")}</td>
+                      <td class="px-3 py-2">${escapeHtml(u.role)}</td>
+                      <td class="px-3 py-2 text-right">
+                        <button onclick="openAdminResetFromDetail(${uIdx})"
+                          class="bg-amber-600 hover:bg-amber-700 text-white px-2 py-0.5 rounded text-xs">
+                          Réinitialiser MDP
+                        </button>
+                      </td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        openModal("modal-asso-details");
       } catch (err) {
         showAlert(err.message, true);
       }
@@ -616,7 +919,6 @@
         </tr>
       `).join("");
 
-      // Met à jour la liste déroulante d'encaissement
       const select = document.getElementById("cot-membre-id");
       select.innerHTML = list.map(m =>
         `<option value="${m.id}">${escapeHtml(m.matricule ? m.matricule + ' - ' : '')}${escapeHtml(m.nom)} ${escapeHtml(m.prenoms)}</option>`

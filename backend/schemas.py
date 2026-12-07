@@ -23,6 +23,18 @@ class TokenResponse(BaseModel):
     role: str
     association_id: Optional[int]
 
+class ChangePasswordRequest(BaseModel):
+    ancien_mot_de_passe: str
+    nouveau_mot_de_passe: str = Field(min_length=8)
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+    telephone: str
+    nouveau_mot_de_passe: str = Field(min_length=8)
+
+class AdminResetPasswordRequest(BaseModel):
+    nouveau_mot_de_passe: str = Field(min_length=8)
+
 class MembreCreate(BaseModel):
     matricule: Optional[str] = None
     nom: str
