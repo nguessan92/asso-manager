@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AssoManager — Gestion d'Associations & Cotisations</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com">
+    document.addEventListener('click', () => { ['menu-bilan-cotisations', 'menu-export-membres'].forEach(id => { const m = document.getElementById(id); if (m) m.classList.add('hidden'); }); });
+  </script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
 
@@ -319,12 +321,12 @@
             0 membre
           </span>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="exportDocument('bilan', 'excel')"
+        <div class="flex flex-wrap gap-2 export-bureau-only">
+          <button type="button" onclick="event.stopPropagation(); window.openBilanCotisationsModal('excel');"
             class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium shadow-sm">
             📊 Bilan AG (Excel)
           </button>
-          <button type="button" onclick="exportDocument('bilan', 'pdf')"
+          <button type="button" onclick="event.stopPropagation(); window.openBilanCotisationsModal('pdf');"
             class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium shadow-sm">
             📄 Grand Livre AG (PDF)
           </button>
@@ -381,14 +383,28 @@
             class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-60" />
         </div>
         <div class="flex flex-wrap gap-2">
-          <button type="button" onclick="exportDocument('grille', 'excel')"
-            class="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium">
-            📊 Grille Excel
-          </button>
-          <button type="button" onclick="exportDocument('grille', 'pdf')"
-            class="bg-slate-700 hover:bg-slate-800 text-white px-3 py-2 rounded-lg text-xs sm:text-sm font-medium">
-            📄 Grille PDF
-          </button>
+          <div class="relative inline-block text-left export-bureau-only" id="dropdown-bilan-wrapper">
+              <button type="button" onclick="event.stopPropagation(); document.getElementById('menu-bilan-cotisations').classList.toggle('hidden');"
+                class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium shadow-sm transition">
+                <span>Bilan des cotisations</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              <div id="menu-bilan-cotisations"
+                class="hidden absolute left-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden divide-y divide-slate-100">
+                <button type="button" onclick="event.stopPropagation(); window.openBilanCotisationsModal('excel');"
+                  class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2 font-medium">
+                  <span>📊</span>
+                  <span>Bilan en Excel</span>
+                </button>
+                <button type="button" onclick="event.stopPropagation(); window.openBilanCotisationsModal('pdf');"
+                  class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2 font-medium">
+                  <span>📄</span>
+                  <span>Bilan en PDF</span>
+                </button>
+              </div>
+            </div>
           <button onclick="toggleForm('box-new-cotisation')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-sm font-medium">
             + Encaisser une cotisation
           </button>
@@ -467,9 +483,42 @@
     <!-- ONGLET B : MEMBRES & IMPORT EXCEL -->
     <div id="panel-membres" class="hidden space-y-4">
       <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap gap-3 justify-between items-center">
-        <input type="text" id="membre-search" onkeyup="loadMembres()" placeholder="Filtrer par nom ou matricule..."
-          class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-64" />
+        <div class="flex flex-wrap gap-2 items-center">
+          <input type="text" id="membre-search" onkeyup="loadMembres()" placeholder="Filtrer par nom ou matricule..."
+            class="border border-slate-300 rounded-lg px-3 py-2 text-sm w-64" />
+          <select id="membre-statut-filter" onchange="loadMembres()"
+            class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-medium">
+            <option value="">Tous les statuts</option>
+            <option value="ACTIF">Actifs uniquement</option>
+            <option value="INACTIF">Inactifs uniquement</option>
+          </select>
+        </div>
         <div class="flex flex-wrap gap-2">
+          <div class="relative inline-block text-left export-bureau-only" id="dropdown-export-membres-wrapper">
+            <button type="button"
+              onclick="event.stopPropagation(); document.getElementById('menu-export-membres').classList.toggle('hidden');"
+              class="inline-flex items-center gap-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-lg text-sm font-medium shadow-sm transition">
+              <span>Exporter Excel / PDF</span>
+              <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            <div id="menu-export-membres"
+              class="hidden absolute right-0 mt-2 w-48 bg-white border border-slate-200 rounded-xl shadow-xl z-50 overflow-hidden divide-y divide-slate-100">
+              <button type="button"
+                onclick="event.stopPropagation(); document.getElementById('menu-export-membres').classList.add('hidden'); exportDocument('membres', 'excel');"
+                class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2 font-medium">
+                <span>📊</span>
+                <span>Exporter en Excel</span>
+              </button>
+              <button type="button"
+                onclick="event.stopPropagation(); document.getElementById('menu-export-membres').classList.add('hidden'); exportDocument('membres', 'pdf');"
+                class="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2 font-medium">
+                <span>📄</span>
+                <span>Exporter en PDF</span>
+              </button>
+            </div>
+          </div>
           <button onclick="toggleForm('box-import-excel')" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-medium">
             Importer Excel / CSV
           </button>
@@ -1088,16 +1137,29 @@
     }
 
 
-    async function exportDocument(typeDoc, formatDoc) {
-      const annee = document.getElementById("grille-annee").value || 2026;
+    async function exportDocument(typeDoc, formatDoc, extraParams = {}) {
+      const annee = extraParams.annee || document.getElementById("grille-annee").value || 2026;
       const ext = formatDoc === "excel" ? "xlsx" : "pdf";
-      const fallbackName = typeDoc === "grille"
+      let endpoint = `${API_URL}/exports/${typeDoc}/${annee}/${formatDoc}`;
+      let fallbackName = typeDoc === "grille"
         ? `Grille_Cotisations_${annee}.${ext}`
         : `Bilan_AG_${annee}.${ext}`;
 
+      if (typeDoc === "membres") {
+        const statut = document.getElementById("membre-statut-filter")?.value || "";
+        const qs = statut ? `?statut=${encodeURIComponent(statut)}` : "";
+        endpoint = `${API_URL}/exports/membres/${formatDoc}${qs}`;
+        fallbackName = `Liste_Membres${statut ? `_${statut}` : ""}.${ext}`;
+      } else if (typeDoc === "bilan_cotisations") {
+        const d = extraParams.mois_debut || 1;
+        const f = extraParams.mois_fin || 12;
+        endpoint = `${API_URL}/exports/grille/${annee}/${formatDoc}?mois_debut=${d}&mois_fin=${f}`;
+        fallbackName = `Grille_Cotisations_${annee}${d !== 1 || f !== 12 ? `_M${d}-M${f}` : ""}.${ext}`;
+      }
+
       try {
         const token = localStorage.getItem("token");
-        const res = await fetch(`${API_URL}/exports/${typeDoc}/${annee}/${formatDoc}`, {
+        const res = await fetch(endpoint, {
           headers: token ? { "Authorization": `Bearer ${token}` } : {}
         });
         if (!res.ok) {
@@ -1205,6 +1267,9 @@
       document.getElementById("view-auth").classList.add("hidden");
       document.getElementById("nav-actions").classList.remove("hidden");
       document.getElementById("nav-user-role").textContent = role;
+      document.querySelectorAll(".export-bureau-only").forEach(el => {
+        el.classList.toggle("hidden", role === "MEMBRE");
+      });
 
       await loadProfilsAdminMenu();
 
@@ -1655,16 +1720,29 @@
     }
 
 
-    async function exportDocument(typeDoc, formatDoc) {
-      const annee = document.getElementById("grille-annee").value || 2026;
+    async function exportDocument(typeDoc, formatDoc, extraParams = {}) {
+      const annee = extraParams.annee || document.getElementById("grille-annee").value || 2026;
       const ext = formatDoc === "excel" ? "xlsx" : "pdf";
-      const fallbackName = typeDoc === "grille"
+      let endpoint = `${API_URL}/exports/${typeDoc}/${annee}/${formatDoc}`;
+      let fallbackName = typeDoc === "grille"
         ? `Grille_Cotisations_${annee}.${ext}`
         : `Bilan_AG_${annee}.${ext}`;
 
+      if (typeDoc === "membres") {
+        const statut = document.getElementById("membre-statut-filter")?.value || "";
+        const qs = statut ? `?statut=${encodeURIComponent(statut)}` : "";
+        endpoint = `${API_URL}/exports/membres/${formatDoc}${qs}`;
+        fallbackName = `Liste_Membres${statut ? `_${statut}` : ""}.${ext}`;
+      } else if (typeDoc === "bilan_cotisations") {
+        const d = extraParams.mois_debut || 1;
+        const f = extraParams.mois_fin || 12;
+        endpoint = `${API_URL}/exports/grille/${annee}/${formatDoc}?mois_debut=${d}&mois_fin=${f}`;
+        fallbackName = `Grille_Cotisations_${annee}${d !== 1 || f !== 12 ? `_M${d}-M${f}` : ""}.${ext}`;
+      }
+
       try {
         const token = localStorage.getItem("token");
-        const res = await fetch(`${API_URL}/exports/${typeDoc}/${annee}/${formatDoc}`, {
+        const res = await fetch(endpoint, {
           headers: token ? { "Authorization": `Bearer ${token}` } : {}
         });
         if (!res.ok) {
@@ -1688,6 +1766,118 @@
     }
 
     initApp();
+  
+    document.addEventListener('click', () => { ['menu-bilan-cotisations', 'menu-export-membres'].forEach(id => { const m = document.getElementById(id); if (m) m.classList.add('hidden'); }); });
   </script>
+
+  <div id="modal-bilan-cotisations" style="display:none; z-index:9999;" class="fixed inset-0 bg-slate-900/50 items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Bilan des cotisations</h3>
+          <p id="bilan-modal-format-label" class="text-xs text-emerald-700 font-medium mt-0.5">Format : Excel (.xlsx)</p>
+        </div>
+        <button type="button" onclick="window.closeBilanCotisationsModal()"
+          class="text-slate-400 hover:text-slate-600 text-2xl font-bold leading-none">&times;</button>
+      </div>
+      <p class="text-sm text-slate-600 mb-4">
+        Choisissez la période à inclure dans le bilan (liste des membres et cotisations encaissées) :
+      </p>
+      <div class="mb-3">
+        <label for="bilan-annee" class="block text-xs font-semibold text-slate-700 mb-1">Année (Exercice)</label>
+        <select id="bilan-annee" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-medium">
+          <option value="2025">2025</option>
+          <option value="2026" selected>2026</option>
+          <option value="2027">2027</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-3 mb-5">
+        <div>
+          <label for="bilan-mois-debut" class="block text-xs font-semibold text-slate-700 mb-1">Mois de début</label>
+          <select id="bilan-mois-debut" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="1" selected>Janvier</option>
+            <option value="2">Février</option>
+            <option value="3">Mars</option>
+            <option value="4">Avril</option>
+            <option value="5">Mai</option>
+            <option value="6">Juin</option>
+            <option value="7">Juillet</option>
+            <option value="8">Août</option>
+            <option value="9">Septembre</option>
+            <option value="10">Octobre</option>
+            <option value="11">Novembre</option>
+            <option value="12">Décembre</option>
+          </select>
+        </div>
+        <div>
+          <label for="bilan-mois-fin" class="block text-xs font-semibold text-slate-700 mb-1">Mois de fin</label>
+          <select id="bilan-mois-fin" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="1">Janvier</option>
+            <option value="2">Février</option>
+            <option value="3">Mars</option>
+            <option value="4">Avril</option>
+            <option value="5">Mai</option>
+            <option value="6">Juin</option>
+            <option value="7">Juillet</option>
+            <option value="8">Août</option>
+            <option value="9">Septembre</option>
+            <option value="10">Octobre</option>
+            <option value="11">Novembre</option>
+            <option value="12" selected>Décembre</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="window.closeBilanCotisationsModal()"
+          class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">
+          Annuler
+        </button>
+        <button type="button" onclick="window.submitBilanCotisationsExport()"
+          class="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-sm">
+          Télécharger le bilan
+        </button>
+      </div>
+    </div>
+  </div>
+  <script>
+    window.pendingBilanFormat = 'excel';
+    window.openBilanCotisationsModal = function(format) {
+      window.pendingBilanFormat = format || 'excel';
+      const menu = document.getElementById('menu-bilan-cotisations');
+      if (menu) menu.classList.add('hidden');
+
+      const bilanAnnee = document.getElementById('bilan-annee');
+      const mainAnnee = document.querySelector('select[id*="annee"]:not(#bilan-annee)');
+      if (bilanAnnee && mainAnnee && mainAnnee.options.length > 0) {
+        bilanAnnee.innerHTML = mainAnnee.innerHTML;
+        bilanAnnee.value = mainAnnee.value;
+      }
+
+      const label = document.getElementById('bilan-modal-format-label');
+      if (label) {
+        label.textContent = format === 'pdf' ? 'Format sélectionné : PDF (.pdf)' : 'Format sélectionné : Excel (.xlsx)';
+      }
+      const modal = document.getElementById('modal-bilan-cotisations');
+      if (modal) modal.style.display = 'flex';
+    };
+    window.closeBilanCotisationsModal = function() {
+      const modal = document.getElementById('modal-bilan-cotisations');
+      if (modal) modal.style.display = 'none';
+    };
+    window.submitBilanCotisationsExport = function() {
+      const annee = parseInt(document.getElementById('bilan-annee').value, 10);
+      const d = parseInt(document.getElementById('bilan-mois-debut').value, 10);
+      const f = parseInt(document.getElementById('bilan-mois-fin').value, 10);
+      if (d > f) {
+        alert("Le mois de début doit être antérieur ou égal au mois de fin.");
+        return;
+      }
+      window.closeBilanCotisationsModal();
+      if (typeof exportDocument === 'function') {
+        exportDocument('bilan_cotisations', window.pendingBilanFormat, { annee: annee, mois_debut: d, mois_fin: f });
+      }
+    };
+  </script>
+
 </body>
 </html>
