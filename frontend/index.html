@@ -1153,8 +1153,14 @@
       } else if (typeDoc === "bilan_cotisations") {
         const d = extraParams.mois_debut || 1;
         const f = extraParams.mois_fin || 12;
-        endpoint = `${API_URL}/exports/grille/${annee}/${formatDoc}?mois_debut=${d}&mois_fin=${f}`;
-        fallbackName = `Grille_Cotisations_${annee}${d !== 1 || f !== 12 ? `_M${d}-M${f}` : ""}.${ext}`;
+        const params = new URLSearchParams({ mois_debut: d, mois_fin: f });
+        if (extraParams.date_debut) params.set("date_debut", extraParams.date_debut);
+        if (extraParams.date_fin) params.set("date_fin", extraParams.date_fin);
+        endpoint = `${API_URL}/exports/grille/${annee}/${formatDoc}?${params.toString()}`;
+        const suffixeDate = (extraParams.date_debut && extraParams.date_fin)
+          ? `_${extraParams.date_debut}_au_${extraParams.date_fin}`
+          : (d !== 1 || f !== 12 ? `_M${d}-M${f}` : "");
+        fallbackName = `Grille_Cotisations_${annee}${suffixeDate}.${ext}`;
       }
 
       try {
@@ -1736,8 +1742,14 @@
       } else if (typeDoc === "bilan_cotisations") {
         const d = extraParams.mois_debut || 1;
         const f = extraParams.mois_fin || 12;
-        endpoint = `${API_URL}/exports/grille/${annee}/${formatDoc}?mois_debut=${d}&mois_fin=${f}`;
-        fallbackName = `Grille_Cotisations_${annee}${d !== 1 || f !== 12 ? `_M${d}-M${f}` : ""}.${ext}`;
+        const params = new URLSearchParams({ mois_debut: d, mois_fin: f });
+        if (extraParams.date_debut) params.set("date_debut", extraParams.date_debut);
+        if (extraParams.date_fin) params.set("date_fin", extraParams.date_fin);
+        endpoint = `${API_URL}/exports/grille/${annee}/${formatDoc}?${params.toString()}`;
+        const suffixeDate = (extraParams.date_debut && extraParams.date_fin)
+          ? `_${extraParams.date_debut}_au_${extraParams.date_fin}`
+          : (d !== 1 || f !== 12 ? `_M${d}-M${f}` : "");
+        fallbackName = `Grille_Cotisations_${annee}${suffixeDate}.${ext}`;
       }
 
       try {
@@ -1785,16 +1797,16 @@
       </p>
       <div class="mb-3">
         <label for="bilan-annee" class="block text-xs font-semibold text-slate-700 mb-1">Année (Exercice)</label>
-        <select id="bilan-annee" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-medium">
+        <select id="bilan-annee" onchange="window.syncBilanDatesFromSelects()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white font-medium">
           <option value="2025">2025</option>
           <option value="2026" selected>2026</option>
           <option value="2027">2027</option>
         </select>
       </div>
-      <div class="grid grid-cols-2 gap-3 mb-5">
+      <div class="grid grid-cols-2 gap-3 mb-3">
         <div>
           <label for="bilan-mois-debut" class="block text-xs font-semibold text-slate-700 mb-1">Mois de début</label>
-          <select id="bilan-mois-debut" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          <select id="bilan-mois-debut" onchange="window.syncBilanDatesFromSelects()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
             <option value="1" selected>Janvier</option>
             <option value="2">Février</option>
             <option value="3">Mars</option>
@@ -1811,7 +1823,7 @@
         </div>
         <div>
           <label for="bilan-mois-fin" class="block text-xs font-semibold text-slate-700 mb-1">Mois de fin</label>
-          <select id="bilan-mois-fin" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+          <select id="bilan-mois-fin" onchange="window.syncBilanDatesFromSelects()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
             <option value="1">Janvier</option>
             <option value="2">Février</option>
             <option value="3">Mars</option>
@@ -1825,6 +1837,16 @@
             <option value="11">Novembre</option>
             <option value="12" selected>Décembre</option>
           </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3 mb-5 pt-2 border-t border-slate-100">
+        <div>
+          <label for="bilan-date-debut" class="block text-xs font-semibold text-slate-700 mb-1">Du (jour précis)</label>
+          <input type="date" id="bilan-date-debut" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
+        </div>
+        <div>
+          <label for="bilan-date-fin" class="block text-xs font-semibold text-slate-700 mb-1">Au (jour précis)</label>
+          <input type="date" id="bilan-date-fin" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white" />
         </div>
       </div>
       <div class="flex justify-end gap-2">
@@ -1857,8 +1879,20 @@
       if (label) {
         label.textContent = format === 'pdf' ? 'Format sélectionné : PDF (.pdf)' : 'Format sélectionné : Excel (.xlsx)';
       }
+      window.syncBilanDatesFromSelects();
       const modal = document.getElementById('modal-bilan-cotisations');
       if (modal) modal.style.display = 'flex';
+    };
+    window.syncBilanDatesFromSelects = function() {
+      const annee = parseInt(document.getElementById('bilan-annee').value, 10) || 2026;
+      const d = parseInt(document.getElementById('bilan-mois-debut').value, 10) || 1;
+      const f = parseInt(document.getElementById('bilan-mois-fin').value, 10) || 12;
+      const lastDay = new Date(annee, f, 0).getDate();
+      const pad = n => String(n).padStart(2, '0');
+      const inputDebut = document.getElementById('bilan-date-debut');
+      const inputFin = document.getElementById('bilan-date-fin');
+      if (inputDebut) inputDebut.value = `${annee}-${pad(d)}-01`;
+      if (inputFin) inputFin.value = `${annee}-${pad(f)}-${pad(lastDay)}`;
     };
     window.closeBilanCotisationsModal = function() {
       const modal = document.getElementById('modal-bilan-cotisations');
@@ -1868,13 +1902,25 @@
       const annee = parseInt(document.getElementById('bilan-annee').value, 10);
       const d = parseInt(document.getElementById('bilan-mois-debut').value, 10);
       const f = parseInt(document.getElementById('bilan-mois-fin').value, 10);
+      const dateDebut = document.getElementById('bilan-date-debut')?.value || '';
+      const dateFin = document.getElementById('bilan-date-fin')?.value || '';
       if (d > f) {
         alert("Le mois de début doit être antérieur ou égal au mois de fin.");
         return;
       }
+      if (dateDebut && dateFin && dateDebut > dateFin) {
+        alert("La date de début doit être antérieure ou égale à la date de fin.");
+        return;
+      }
       window.closeBilanCotisationsModal();
       if (typeof exportDocument === 'function') {
-        exportDocument('bilan_cotisations', window.pendingBilanFormat, { annee: annee, mois_debut: d, mois_fin: f });
+        exportDocument('bilan_cotisations', window.pendingBilanFormat, {
+          annee: annee,
+          mois_debut: d,
+          mois_fin: f,
+          date_debut: dateDebut,
+          date_fin: dateFin
+        });
       }
     };
   </script>

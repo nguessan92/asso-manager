@@ -1,5 +1,5 @@
 import io
-from datetime import datetime
+from datetime import datetime, date
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -81,14 +81,29 @@ def _fmt_date(val) -> str:
 
 
 def _collecter_donnees_grille(
-    db: Session, association_id: int, annee: int, mois_debut: int = 1, mois_fin: int = 12
+    db: Session,
+    association_id: int,
+    annee: int,
+    mois_debut: int = 1,
+    mois_fin: int = 12,
+    date_debut: Optional[date] = None,
+    date_fin: Optional[date] = None,
 ):
+    if date_debut and date_fin and date_debut > date_fin:
+        raise HTTPException(status_code=400, detail="La date de début doit être antérieure ou égale à la date de fin")
     if mois_debut > mois_fin:
         raise HTTPException(status_code=400, detail="Le mois de début doit être antérieur ou égal au mois de fin")
 
     asso = db.query(Association).filter(Association.id == association_id).first()
     if not asso:
         raise HTTPException(status_code=404, detail="Association introuvable")
+
+    if date_debut and date_debut.year == annee:
+        mois_debut = max(mois_debut, date_debut.month)
+    if date_fin and date_fin.year == annee:
+        mois_fin = min(mois_fin, date_fin.month)
+    if mois_debut > mois_fin:
+        mois_fin = mois_debut
 
     mois_indices = list(range(mois_debut, mois_fin + 1))
     mois_labels = [MOIS_COURTS[i - 1] for i in mois_indices]
@@ -99,16 +114,17 @@ def _collecter_donnees_grille(
         .order_by(Membre.matricule.asc(), Membre.nom.asc())
         .all()
     )
-    cotisations = (
-        db.query(Cotisation)
-        .filter(
-            Cotisation.association_id == association_id,
-            Cotisation.annee == annee,
-            Cotisation.mois >= mois_debut,
-            Cotisation.mois <= mois_fin,
-        )
-        .all()
+    query_cot = db.query(Cotisation).filter(
+        Cotisation.association_id == association_id,
+        Cotisation.annee == annee,
+        Cotisation.mois >= mois_debut,
+        Cotisation.mois <= mois_fin,
     )
+    if date_debut:
+        query_cot = query_cot.filter(Cotisation.date_paiement >= date_debut)
+    if date_fin:
+        query_cot = query_cot.filter(Cotisation.date_paiement <= date_fin)
+    cotisations = query_cot.all()
 
     paiements_map = {}
     totaux_mensuels = {m: 0.0 for m in mois_indices}
@@ -144,7 +160,19 @@ def _collecter_donnees_grille(
         "nb_inactifs": len(membres) - nb_actifs,
         "cotisants_par_mois": cotisants_par_mois,
         "mois_labels": mois_labels,
-        "periode_txt": "" if (mois_debut == 1 and mois_fin == 12) else f" ({mois_labels[0]} - {mois_labels[-1]})",
+        "periode_txt": (
+            f" (du {date_debut.strftime('%d/%m/%Y')} au {date_fin.strftime('%d/%m/%Y')})"
+            if (date_debut and date_fin)
+            else (
+                f" (à partir du {date_debut.strftime('%d/%m/%Y')})"
+                if date_debut
+                else (
+                    f" (jusqu'au {date_fin.strftime('%d/%m/%Y')})"
+                    if date_fin
+                    else ("" if (mois_debut == 1 and mois_fin == 12) else f" ({mois_labels[0]} - {mois_labels[-1]})")
+                )
+            )
+        ),
     }
     return asso, lignes, [totaux_mensuels[i] for i in mois_indices], sum(totaux_mensuels.values()), stats
 
@@ -200,11 +228,13 @@ def exporter_grille_excel(
     annee: int,
     mois_debut: int = Query(default=1, ge=1, le=12),
     mois_fin: int = Query(default=12, ge=1, le=12),
+    date_debut: Optional[date] = Query(default=None),
+    date_fin: Optional[date] = Query(default=None),
     user: Utilisateur = Depends(require_bureau_export),
     db: Session = Depends(get_db),
 ):
     asso, lignes, totaux_mensuels, total_general, stats = _collecter_donnees_grille(
-        db, user.association_id, annee, mois_debut, mois_fin
+        db, user.association_id, annee, mois_debut, mois_fin, date_debut, date_fin
     )
     mois_labels = stats["mois_labels"]
     nb_mois = len(mois_labels)
@@ -343,11 +373,13 @@ def exporter_grille_pdf(
     annee: int,
     mois_debut: int = Query(default=1, ge=1, le=12),
     mois_fin: int = Query(default=12, ge=1, le=12),
+    date_debut: Optional[date] = Query(default=None),
+    date_fin: Optional[date] = Query(default=None),
     user: Utilisateur = Depends(require_bureau_export),
     db: Session = Depends(get_db),
 ):
     asso, lignes, totaux_mensuels, total_general, stats = _collecter_donnees_grille(
-        db, user.association_id, annee, mois_debut, mois_fin
+        db, user.association_id, annee, mois_debut, mois_fin, date_debut, date_fin
     )
     mois_labels = stats["mois_labels"]
     nb_mois = len(mois_labels)
