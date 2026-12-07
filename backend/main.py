@@ -664,3 +664,85 @@ FRONTEND_FILE = Path(__file__).resolve().parent.parent / "frontend" / "index.htm
 @app.get("/", include_in_schema=False)
 def servir_interface():
     return FileResponse(FRONTEND_FILE)
+
+from pydantic import BaseModel
+from typing import Optional
+
+# --- Schémas Pydantic pour la validation du corps des requêtes (PUT) ---
+class MembreUpdate(BaseModel):
+    nom: str
+    prenoms: str
+    telephone: Optional[str] = None
+    email: Optional[str] = None
+    statut: str = "ACTIF"
+
+class DonUpdate(BaseModel):
+    donateur_nom: str
+    montant: float
+    motif: Optional[str] = None
+
+class DepenseUpdate(BaseModel):
+    libelle: str
+    categorie: str
+    montant: float
+    beneficiaire: Optional[str] = None
+
+
+# --- Endpoints de modification ---
+
+@app.put("/membres/{membre_id}")
+def modifier_membre(
+    membre_id: int,
+    data: MembreUpdate,
+    user: Utilisateur = Depends(require_active_association),
+    db: Session = Depends(get_db)
+):
+    m = db.query(Membre).filter(Membre.id == membre_id, Membre.association_id == user.association_id).first()
+    if not m:
+        raise HTTPException(status_code=404, detail="Membre introuvable")
+    
+    m.nom = data.nom
+    m.prenoms = data.prenoms
+    m.telephone = data.telephone
+    m.email = data.email.strip() if data.email and data.email.strip() else None
+    m.statut = data.statut.upper()
+    db.commit()
+    enregistrer_audit(db, user, "MODIFICATION_MEMBRE", f"Mise à jour du membre {data.nom} {data.prenoms}")
+    return {"message": "Membre mis à jour avec succès"}
+
+@app.put("/dons/{don_id}")
+def modifier_don(
+    don_id: int,
+    data: DonUpdate,
+    user: Utilisateur = Depends(require_active_association),
+    db: Session = Depends(get_db)
+):
+    d = db.query(Don).filter(Don.id == don_id, Don.association_id == user.association_id).first()
+    if not d:
+        raise HTTPException(status_code=404, detail="Don introuvable")
+    
+    d.donateur_nom = data.donateur_nom
+    d.montant = data.montant
+    d.motif = data.motif
+    db.commit()
+    enregistrer_audit(db, user, "MODIFICATION_DON", f"Mise à jour du don de {data.donateur_nom} ({data.montant})")
+    return {"message": "Don mis à jour avec succès"}
+
+@app.put("/depenses/{depense_id}")
+def modifier_depense(
+    depense_id: int,
+    data: DepenseUpdate,
+    user: Utilisateur = Depends(require_active_association),
+    db: Session = Depends(get_db)
+):
+    dep = db.query(Depense).filter(Depense.id == depense_id, Depense.association_id == user.association_id).first()
+    if not dep:
+        raise HTTPException(status_code=404, detail="Dépense introuvable")
+    
+    dep.libelle = data.libelle
+    dep.categorie = data.categorie
+    dep.montant = data.montant
+    dep.beneficiaire = data.beneficiaire
+    db.commit()
+    enregistrer_audit(db, user, "MODIFICATION_DEPENSE", f"Mise à jour de la dépense {data.libelle}")
+    return {"message": "Dépense mise à jour avec succès"}

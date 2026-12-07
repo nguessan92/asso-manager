@@ -568,6 +568,7 @@
               <th class="px-4 py-3">Téléphone</th>
               <th class="px-4 py-3">Date d'adhésion</th>
               <th class="px-4 py-3">Statut</th>
+              <th class="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody id="tbody-membres" class="divide-y divide-slate-200"></tbody>
@@ -601,6 +602,7 @@
               <th class="px-4 py-3">Donateur</th>
               <th class="px-4 py-3">Motif</th>
               <th class="px-4 py-3 text-right">Montant</th>
+              <th class="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody id="tbody-dons" class="divide-y divide-slate-200"></tbody>
@@ -640,6 +642,7 @@
               <th class="px-4 py-3">Libellé</th>
               <th class="px-4 py-3">Catégorie</th>
               <th class="px-4 py-3 text-right">Montant</th>
+              <th class="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody id="tbody-depenses" class="divide-y divide-slate-200"></tbody>
@@ -1510,6 +1513,11 @@
           <td class="px-4 py-3">${escapeHtml(m.telephone || "-")}</td>
           <td class="px-4 py-3">${escapeHtml(m.date_adhesion)}</td>
           <td class="px-4 py-3"><span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded text-xs">${escapeHtml(m.statut)}</span></td>
+          <td class="px-4 py-3 text-right">
+            <button onclick="openEditModal('membre', '${encodeURIComponent(JSON.stringify(m))}')" class="text-slate-600 hover:text-emerald-700 font-medium text-xs px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 rounded-lg transition">
+              ✏️ Modifier
+            </button>
+          </td>
         </tr>
       `).join("");
 
@@ -1632,6 +1640,11 @@
           <td class="px-4 py-3 font-medium">${escapeHtml(d.donateur_nom)}</td>
           <td class="px-4 py-3 text-slate-600">${escapeHtml(d.motif || "-")}</td>
           <td class="px-4 py-3 text-right font-semibold text-blue-700">${formatMoney(d.montant)}</td>
+          <td class="px-4 py-3 text-right">
+            <button onclick="openEditModal('don', '${encodeURIComponent(JSON.stringify(d))}')" class="text-slate-600 hover:text-emerald-700 font-medium text-xs px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 rounded-lg transition">
+              ✏️ Modifier
+            </button>
+          </td>
         </tr>
       `).join("");
     }
@@ -1664,6 +1677,11 @@
           <td class="px-4 py-3 font-medium">${escapeHtml(d.libelle)}</td>
           <td class="px-4 py-3"><span class="bg-slate-100 px-2 py-0.5 rounded text-xs">${escapeHtml(d.categorie)}</span></td>
           <td class="px-4 py-3 text-right font-semibold text-rose-600">${formatMoney(d.montant)}</td>
+          <td class="px-4 py-3 text-right">
+            <button onclick="openEditModal('depense', '${encodeURIComponent(JSON.stringify(d))}')" class="text-slate-600 hover:text-emerald-700 font-medium text-xs px-2.5 py-1 bg-slate-100 hover:bg-emerald-50 rounded-lg transition">
+              ✏️ Modifier
+            </button>
+          </td>
         </tr>
       `).join("");
     }
@@ -1925,5 +1943,119 @@
     };
   </script>
 
+
+<div id="modal-edition" style="display:none; z-index:9999;" class="fixed inset-0 bg-slate-900/50 items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="modal-edit-title" class="text-lg font-bold text-slate-900">Modifier l'élément</h3>
+      <button type="button" onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 text-2xl font-bold">&times;</button>
+    </div>
+    <form id="form-edit-element" onsubmit="handleSaveEdit(event)" class="space-y-4">
+      <input type="hidden" id="edit-type" />
+      <input type="hidden" id="edit-id" />
+      <div id="edit-fields-container" class="space-y-3"></div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeEditModal()" class="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Annuler</button>
+        <button type="submit" class="px-4 py-2 text-sm font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg shadow-sm">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openEditModal(type, itemString) {
+    const item = JSON.parse(decodeURIComponent(itemString));
+    document.getElementById('edit-type').value = type;
+    document.getElementById('edit-id').value = item.id;
+    
+    const container = document.getElementById('edit-fields-container');
+    container.innerHTML = '';
+    
+    if (type === 'membre') {
+      document.getElementById('modal-edit-title').textContent = `Modifier le membre : ${item.matricule || ''}`;
+      container.innerHTML = `
+        <div><label class="block text-xs font-semibold mb-1">Nom *</label><input type="text" id="edit-nom" value="${escapeHtml(item.nom)}" required class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="block text-xs font-semibold mb-1">Prénoms *</label><input type="text" id="edit-prenoms" value="${escapeHtml(item.prenoms)}" required class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="block text-xs font-semibold mb-1">Téléphone</label><input type="text" id="edit-telephone" value="${escapeHtml(item.telephone || '')}" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="block text-xs font-semibold mb-1">Email</label><input type="email" id="edit-email" value="${escapeHtml(item.email || '')}" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="block text-xs font-semibold mb-1">Statut</label>
+          <select id="edit-statut" class="w-full border rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="ACTIF" ${item.statut === 'ACTIF' ? 'selected' : ''}>ACTIF</option>
+            <option value="INACTIF" ${item.statut === 'INACTIF' ? 'selected' : ''}>INACTIF</option>
+          </select>
+        </div>`;
+    } else if (type === 'don') {
+      document.getElementById('modal-edit-title').textContent = `Modifier le don`;
+      container.innerHTML = `
+        <div><label class="block text-xs font-semibold mb-1">Donateur *</label><input type="text" id="edit-donateur" value="${escapeHtml(item.donateur_nom)}" required class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="block text-xs font-semibold mb-1">Montant *</label><input type="number" step="any" id="edit-montant" value="${item.montant}" required class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="block text-xs font-semibold mb-1">Motif</label><textarea id="edit-motif" class="w-full border rounded-lg px-3 py-2 text-sm">${escapeHtml(item.motif || '')}</textarea></div>`;
+    } else if (type === 'depense') {
+      document.getElementById('modal-edit-title').textContent = `Modifier la dépense`;
+      container.innerHTML = `
+        <div><label class="block text-xs font-semibold mb-1">Libellé *</label><input type="text" id="edit-libelle" value="${escapeHtml(item.libelle)}" required class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="block text-xs font-semibold mb-1">Catégorie</label><input type="text" id="edit-categorie" value="${escapeHtml(item.categorie)}" required class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="block text-xs font-semibold mb-1">Montant *</label><input type="number" step="any" id="edit-montant" value="${item.montant}" required class="w-full border rounded-lg px-3 py-2 text-sm" /></div>
+        <div><label class="block text-xs font-semibold mb-1">Bénéficiaire</label><input type="text" id="edit-beneficiaire" value="${escapeHtml(item.beneficiaire || '')}" class="w-full border rounded-lg px-3 py-2 text-sm" /></div>`;
+    }
+    
+    document.getElementById('modal-edition').style.display = 'flex';
+  }
+
+  function closeEditModal() {
+    document.getElementById('modal-edition').style.display = 'none';
+  }
+
+  async function handleSaveEdit(e) {
+    e.preventDefault();
+    const type = document.getElementById('edit-type').value;
+    const id = document.getElementById('edit-id').value;
+    let url = '';
+    let bodyData = {};
+
+    if (type === 'membre') {
+      url = `/membres/${id}`;
+      bodyData = {
+        nom: document.getElementById('edit-nom').value,
+        prenoms: document.getElementById('edit-prenoms').value,
+        telephone: document.getElementById('edit-telephone').value,
+        email: document.getElementById('edit-email').value,
+        statut: document.getElementById('edit-statut').value
+      };
+    } else if (type === 'don') {
+      url = `/dons/${id}`;
+      bodyData = {
+        donateur_nom: document.getElementById('edit-donateur').value,
+        montant: parseFloat(document.getElementById('edit-montant').value),
+        motif: document.getElementById('edit-motif').value
+      };
+    } else if (type === 'depense') {
+      url = `/depenses/${id}`;
+      bodyData = {
+        libelle: document.getElementById('edit-libelle').value,
+        categorie: document.getElementById('edit-categorie').value,
+        montant: parseFloat(document.getElementById('edit-montant').value),
+        beneficiaire: document.getElementById('edit-beneficiaire').value
+      };
+    }
+
+    try {
+      await apiFetch(url, {
+        method: 'PUT',
+        body: JSON.stringify(bodyData)
+      });
+      showAlert("Modification enregistrée avec succès !");
+      closeEditModal();
+      
+      if (type === 'membre' && typeof loadMembres === 'function') loadMembres();
+      if (type === 'don' && typeof loadDons === 'function') loadDons();
+      if (type === 'depense' && typeof loadDepenses === 'function') loadDepenses();
+      if (typeof loadBalance === 'function') loadBalance();
+      if (typeof loadAudit === 'function') loadAudit();
+    } catch (err) {
+      showAlert(err.message, true);
+    }
+  }
+</script>
 </body>
 </html>

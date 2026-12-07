@@ -9,12 +9,12 @@ class AssociationInscription(BaseModel):
     devise: str = "XOF"
     cotisation_mensuelle_defaut: Decimal = Field(ge=0)
     admin_nom_complet: str
-    admin_email: EmailStr
+    admin_email: Optional[str] = None
     admin_telephone: Optional[str] = None
     admin_mot_de_passe: str = Field(min_length=8)
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    email: Optional[str] = None
     mot_de_passe: str
 
 class TokenResponse(BaseModel):
@@ -28,7 +28,7 @@ class ChangePasswordRequest(BaseModel):
     nouveau_mot_de_passe: str = Field(min_length=8)
 
 class ForgotPasswordRequest(BaseModel):
-    email: EmailStr
+    email: Optional[str] = None
     telephone: str
     nouveau_mot_de_passe: str = Field(min_length=8)
 
@@ -37,7 +37,7 @@ class AdminResetPasswordRequest(BaseModel):
 
 class BureauAdminCreate(BaseModel):
     nom_complet: str
-    email: EmailStr
+    email: Optional[str] = None
     telephone: Optional[str] = None
     role: str = "TRESORIER"
     mot_de_passe: str = Field(min_length=8)
@@ -52,7 +52,7 @@ class MembreCreate(BaseModel):
     nom: str
     prenoms: str
     telephone: Optional[str] = None
-    email: Optional[EmailStr] = None
+    email: Optional[str] = None
 
 class MembreOut(MembreCreate):
     id: int
