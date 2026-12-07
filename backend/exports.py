@@ -508,7 +508,25 @@ def exporter_grille_pdf(
 
 # --- 3. EXPORT BILAN & GRAND LIVRE AG (EXCEL) ---
 
+
+def _collecter_donnees_membres(db: Session, association_id: int, statut: Optional[str] = None):
+    asso = db.query(Association).filter(Association.id == association_id).first()
+    query = db.query(Membre).filter(Membre.association_id == association_id)
+    
+    statut_norm = statut.strip().upper() if statut else None
+    if statut_norm in ["ACTIF", "INACTIF"]:
+        query = query.filter(Membre.statut == statut_norm)
+    
+    membres = query.order_by(Membre.nom.asc(), Membre.prenoms.asc()).all()
+    
+    tous_membres = db.query(Membre).filter(Membre.association_id == association_id).all()
+    nb_actifs = sum(1 for m in tous_membres if (m.statut or "ACTIF").upper() == "ACTIF")
+    nb_inactifs = len(tous_membres) - nb_actifs
+    
+    return asso, membres, statut_norm, nb_actifs, nb_inactifs
+
 @router.get("/membres/excel")
+
 def exporter_membres_excel(
     statut: Optional[str] = Query(default=None, description="Filtrer par statut : ACTIF ou INACTIF"),
     user: Utilisateur = Depends(require_bureau_export),
@@ -1103,9 +1121,11 @@ def exporter_bilan_pdf(
     db.commit()
 
     buf = io.BytesIO()
-    pdf_bytes = pdf.output(dest='S')
+    pdf_bytes = pdf.output()
     if isinstance(pdf_bytes, str):
         pdf_bytes = pdf_bytes.encode('latin1')
+    elif isinstance(pdf_bytes, bytearray):
+        pdf_bytes = bytes(pdf_bytes)
     buf.write(pdf_bytes)
     buf.seek(0)
     filename = f"Grand_Livre_Synthetique_{annee}.pdf"
@@ -1323,9 +1343,11 @@ def exporter_bilan_cotisations_pdf(
     db.commit()
 
     buf = io.BytesIO()
-    pdf_bytes = pdf.output(dest='S')
+    pdf_bytes = pdf.output()
     if isinstance(pdf_bytes, str):
         pdf_bytes = pdf_bytes.encode('latin1')
+    elif isinstance(pdf_bytes, bytearray):
+        pdf_bytes = bytes(pdf_bytes)
     buf.write(pdf_bytes)
     buf.seek(0)
     filename = f"Bilan_Cotisations_Nominatif_{annee}.pdf"
