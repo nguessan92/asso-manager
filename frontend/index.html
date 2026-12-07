@@ -1153,17 +1153,17 @@
         const qs = statut ? `?statut=${encodeURIComponent(statut)}` : "";
         endpoint = `${API_URL}/exports/membres/${formatDoc}${qs}`;
         fallbackName = `Liste_Membres${statut ? `_${statut}` : ""}.${ext}`;
-      } else if (typeDoc === "bilan_cotisations") {
+      } else if (typeDoc === "bilan_synthetique") {
         const d = extraParams.mois_debut || 1;
         const f = extraParams.mois_fin || 12;
         const params = new URLSearchParams({ mois_debut: d, mois_fin: f });
         if (extraParams.date_debut) params.set("date_debut", extraParams.date_debut);
         if (extraParams.date_fin) params.set("date_fin", extraParams.date_fin);
-        endpoint = `${API_URL}/exports/grille/${annee}/${formatDoc}?${params.toString()}`;
+        endpoint = `${API_URL}/exports/bilan/${annee}/${formatDoc}?${params.toString()}`;
         const suffixeDate = (extraParams.date_debut && extraParams.date_fin)
           ? `_${extraParams.date_debut}_au_${extraParams.date_fin}`
           : (d !== 1 || f !== 12 ? `_M${d}-M${f}` : "");
-        fallbackName = `Grille_Cotisations_${annee}${suffixeDate}.${ext}`;
+        fallbackName = `Bilan_Synthetique_${annee}${suffixeDate}.${ext}`;
       }
 
       try {
@@ -1757,17 +1757,17 @@
         const qs = statut ? `?statut=${encodeURIComponent(statut)}` : "";
         endpoint = `${API_URL}/exports/membres/${formatDoc}${qs}`;
         fallbackName = `Liste_Membres${statut ? `_${statut}` : ""}.${ext}`;
-      } else if (typeDoc === "bilan_cotisations") {
+      } else if (typeDoc === "bilan_synthetique") {
         const d = extraParams.mois_debut || 1;
         const f = extraParams.mois_fin || 12;
         const params = new URLSearchParams({ mois_debut: d, mois_fin: f });
         if (extraParams.date_debut) params.set("date_debut", extraParams.date_debut);
         if (extraParams.date_fin) params.set("date_fin", extraParams.date_fin);
-        endpoint = `${API_URL}/exports/grille/${annee}/${formatDoc}?${params.toString()}`;
+        endpoint = `${API_URL}/exports/bilan/${annee}/${formatDoc}?${params.toString()}`;
         const suffixeDate = (extraParams.date_debut && extraParams.date_fin)
           ? `_${extraParams.date_debut}_au_${extraParams.date_fin}`
           : (d !== 1 || f !== 12 ? `_M${d}-M${f}` : "");
-        fallbackName = `Grille_Cotisations_${annee}${suffixeDate}.${ext}`;
+        fallbackName = `Bilan_Synthetique_${annee}${suffixeDate}.${ext}`;
       }
 
       try {
@@ -1932,7 +1932,7 @@
       }
       window.closeBilanCotisationsModal();
       if (typeof exportDocument === 'function') {
-        exportDocument('bilan_cotisations', window.pendingBilanFormat, {
+        exportDocument('bilan_synthetique', window.pendingBilanFormat, {
           annee: annee,
           mois_debut: d,
           mois_fin: f,
@@ -2056,6 +2056,34 @@
       showAlert(err.message, true);
     }
   }
+
+    async function exportBilanSynthetique(formatDoc) {
+      const annee = document.getElementById("grille-annee").value || 2026;
+      const ext = formatDoc === "excel" ? "xlsx" : "pdf";
+      const endpoint = `${API_URL}/exports/bilan/${annee}/${formatDoc}`;
+      const fallbackName = formatDoc === "excel" ? `Bilan_Synthetique_${annee}.xlsx` : `Grand_Livre_Synthetique_${annee}.pdf`;
+
+      try {
+        const token = localStorage.getItem("token");
+        const res = await fetch(endpoint, {
+          headers: token ? { "Authorization": `Bearer ${token}` } : {}
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || "Erreur lors de la génération du bilan synthétique");
+        }
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fallbackName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        showAlert(`Téléchargement lancé : ${fallbackName}`);
+      } catch (err) {
+        showAlert(err.message, true);
+      }
+    }
 </script>
-</body>
-</html>
